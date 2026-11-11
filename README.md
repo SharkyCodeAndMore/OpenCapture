@@ -78,6 +78,10 @@ SV_SELFTEST=fake SV_OUT=./salida-prueba npm start
 
 Abre la app, guarda un clip, graba unos segundos, toma una captura y se cierra. `SV_WINDOWS=2` abre dos ventanas.
 
+## Licencia
+
+[MIT](LICENSE)
+
 ## Créditos
 
 - [Electron](https://www.electronjs.org)

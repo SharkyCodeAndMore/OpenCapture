@@ -4,6 +4,7 @@
   "version": "0.3.0",
   "description": "Visor de consolas por capturadora de video",
   "author": "Sharky",
+  "license": "MIT",
   "main": "src/main.js",
   "private": true,
   "scripts": {
