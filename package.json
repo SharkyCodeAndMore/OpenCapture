@@ -1,0 +1,50 @@
+{
+  "name": "opencapture",
+  "productName": "OpenCapture",
+  "version": "0.3.0",
+  "description": "Visor de consolas por capturadora de video",
+  "author": "Sharky",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "local.switchviewer.app",
+    "productName": "OpenCapture",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "es",
+      "es-419",
+      "en-US"
+    ],
+    "compression": "maximum",
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "OpenCapture",
+      "artifactName": "OpenCapture Setup ${version}.${ext}",
+      "language": "3082"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.3.0",
+    "electron-builder": "^26.18.0",
+    "material-symbols": "^0.48.3"
+  },
+  "dependencies": {
+    "mp4-muxer": "^5.2.2"
+  }
+}

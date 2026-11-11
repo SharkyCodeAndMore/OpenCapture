@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' mediastream: blob:; img-src 'self' data: blob:">
+  <title>OpenCapture</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <video id="video" autoplay muted playsinline></video>
+
+  <div id="empty" class="empty hidden">
+    <span class="material-symbols-outlined empty-icon">videocam_off</span>
+    <h1 id="emptyTitle">No se detecta la capturadora</h1>
+    <p id="emptyText">Conecta la capturadora por USB y la consola por HDMI. Se reconecta sola.</p>
+    <button id="retryBtn" class="text-btn">Reintentar</button>
+  </div>
+
+  <div id="status" class="status">
+    <div id="recPill" class="pill rec hidden"><span class="dot"></span><span id="recTime">00:00</span></div>
+    <div id="bufPill" class="pill buf hidden" title="Búfer de repetición activo">
+      <span class="material-symbols-outlined">history</span><span id="bufLabel">30 s</span>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <div id="bar" class="bar">
+    <button id="muteBtn" class="icon-btn" title="Silenciar (M)"><span class="material-symbols-outlined">volume_up</span></button>
+    <input id="volume" type="range" min="0" max="100" value="100" title="Volumen (flechas arriba / abajo)">
+    <div class="spacer"></div>
+    <button id="shotBtn" class="icon-btn" title="Captura de pantalla (S o F12)"><span class="material-symbols-outlined">photo_camera</span></button>
+    <button id="clipBtn" class="icon-btn" title="Guardar clip del búfer (C o F9)"><span class="material-symbols-outlined">replay_30</span></button>
+    <button id="recBtn" class="icon-btn" title="Grabar / detener (R)"><span class="material-symbols-outlined">radio_button_checked</span></button>
+    <div class="sep"></div>
+    <button id="folderBtn" class="icon-btn" title="Abrir carpeta de archivos (O)"><span class="material-symbols-outlined">folder_open</span></button>
+    <button id="newWinBtn" class="icon-btn" title="Nueva ventana para otra capturadora (Ctrl+N)"><span class="material-symbols-outlined">add_box</span></button>
+    <button id="helpBtn" class="icon-btn" title="Atajos de teclado (H)"><span class="material-symbols-outlined">keyboard</span></button>
+    <button id="settingsBtn" class="icon-btn" title="Ajustes (A)"><span class="material-symbols-outlined">settings</span></button>
+    <button id="fsBtn" class="icon-btn" title="Pantalla completa (F o F11)"><span class="material-symbols-outlined">fullscreen</span></button>
+  </div>
+
+  <aside id="settings" class="panel hidden">
+    <header>
+      <h2>Ajustes</h2>
+      <button id="settingsClose" class="icon-btn small"><span class="material-symbols-outlined">close</span></button>
+    </header>
+
+    <section>
+      <h3>Entrada</h3>
+      <label>Capturadora de video
+        <select id="videoDevice"></select>
+      </label>
+      <label>Entrada de audio
+        <select id="audioDevice"></select>
+      </label>
+      <div class="row">
+        <label>Resolución
+          <select id="resolution">
+            <option value="1280x720">720p</option>
+            <option value="1920x1080">1080p</option>
+            <option value="2560x1440">1440p</option>
+            <option value="3840x2160">4K</option>
+          </select>
+        </label>
+        <label>Cuadros por segundo
+          <select id="fps">
+            <option value="30">30</option>
+            <option value="60">60</option>
+            <option value="120">120</option>
+          </select>
+        </label>
+      </div>
+      <p id="signalInfo" class="hint"></p>
+    </section>
+
+    <section>
+      <h3>Imagen</h3>
+      <label class="slider">Brillo <output id="brightnessVal"></output>
+        <input id="brightness" type="range" min="50" max="150" step="1">
+      </label>
+      <label class="slider">Contraste <output id="contrastVal"></output>
+        <input id="contrast" type="range" min="50" max="150" step="1">
+      </label>
+      <label class="slider">Saturación <output id="saturationVal"></output>
+        <input id="saturation" type="range" min="0" max="150" step="1">
+      </label>
+      <button id="imageReset" class="text-btn"><span class="material-symbols-outlined">restart_alt</span> Restablecer imagen</button>
+      <p class="hint" style="margin-top:8px">Se aplica a lo que ves y a las capturas; los clips y grabaciones guardan la señal original.</p>
+    </section>
+
+    <section>
+      <h3>Búfer de repetición</h3>
+      <label class="check"><input id="bufferEnabled" type="checkbox"> Mantener el búfer activo</label>
+      <label>Duración del clip
+        <select id="bufferSeconds">
+          <option value="15">15 segundos</option>
+          <option value="30">30 segundos</option>
+          <option value="60">1 minuto</option>
+          <option value="120">2 minutos</option>
+          <option value="300">5 minutos</option>
+        </select>
+      </label>
+    </section>
+
+    <section>
+      <h3>Grabación</h3>
+      <label>Calidad de video
+        <select id="quality">
+          <option value="0.6">Media (archivos ligeros)</option>
+          <option value="1">Alta</option>
+          <option value="1.8">Máxima</option>
+        </select>
+      </label>
+      <p id="encInfo" class="hint"></p>
+      <button id="openRoot" class="text-btn"><span class="material-symbols-outlined">folder_open</span> Abrir carpeta de archivos</button>
+      <p id="rootPath" class="hint path"></p>
+    </section>
+  </aside>
+
+  <div id="help" class="modal hidden">
+    <div class="modal-card">
+      <header>
+        <h2>Atajos de teclado</h2>
+        <button id="helpClose" class="icon-btn small"><span class="material-symbols-outlined">close</span></button>
+      </header>
+      <dl>
+        <dt><kbd>F</kbd> <kbd>F11</kbd></dt><dd>Pantalla completa</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Salir de pantalla completa / cerrar paneles</dd>
+        <dt><kbd>M</kbd></dt><dd>Silenciar</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Subir / bajar volumen</dd>
+        <dt><kbd>S</kbd> <kbd>F12</kbd></dt><dd>Captura de pantalla</dd>
+        <dt><kbd>C</kbd> <kbd>F9</kbd></dt><dd>Guardar clip del búfer de repetición</dd>
+        <dt><kbd>R</kbd></dt><dd>Iniciar / detener grabación</dd>
+        <dt><kbd>B</kbd></dt><dd>Activar / desactivar el búfer</dd>
+        <dt><kbd>O</kbd></dt><dd>Abrir carpeta de archivos</dd>
+        <dt><kbd>A</kbd></dt><dd>Ajustes</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>N</kbd></dt><dd>Nueva ventana para otra capturadora</dd>
+        <dt><kbd>H</kbd></dt><dd>Esta ayuda</dd>
+      </dl>
+    </div>
+  </div>
+
+  <script src="../node_modules/mp4-muxer/build/mp4-muxer.js"></script>
+  <script src="recorder.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

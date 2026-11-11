@@ -1,0 +1,11 @@
+# Dependencias (se reinstalan con npm install)
+node_modules/
+
+# Instaladores y app empaquetada (se generan con npm run dist)
+dist/
+
+# Registros y archivos del sistema
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store

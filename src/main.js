@@ -1,0 +1,243 @@
+const { app, BrowserWindow, ipcMain, shell, session, powerSaveBlocker } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const APP_NAME = 'OpenCapture';
+const OLD_NAME = 'Switch Viewer';
+const SELFTEST = process.env.SV_SELFTEST || '';
+const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
+
+// Audio sin necesidad de clic previo y sin frenar la app cuando pierde el foco.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+if (SELFTEST === 'fake') {
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+  app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
+}
+
+// La prueba automática usa su propio perfil para poder correr con la app abierta.
+if (SELFTEST) app.setPath('userData', path.join(app.getPath('temp'), 'opencapture-selftest'));
+else migrateFromOldName();
+
+// La app se llamaba "Switch Viewer": la primera vez se traen sus ajustes y sus archivos guardados.
+function migrateFromOldName() {
+  try {
+    const oldData = path.join(app.getPath('appData'), OLD_NAME);
+    const newData = app.getPath('userData');
+    if (!fs.existsSync(newData) && fs.existsSync(oldData)) fs.cpSync(oldData, newData, { recursive: true });
+  } catch (err) { console.error('No se pudieron migrar los ajustes:', err.message); }
+  try {
+    const oldOut = path.join(app.getPath('videos'), OLD_NAME);
+    const newOut = path.join(app.getPath('videos'), APP_NAME);
+    if (!process.env.SV_OUT && fs.existsSync(oldOut)) {
+      if (!fs.existsSync(newOut)) {
+        try { fs.renameSync(oldOut, newOut); return; } catch {}
+      }
+      // La carpeta está en uso (por ejemplo abierta en el Explorador): se mueven los archivos uno por uno.
+      moveContents(oldOut, newOut);
+    }
+  } catch (err) { console.error('No se pudo mover la carpeta de archivos:', err.message); }
+}
+
+function moveContents(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const item of fs.readdirSync(from, { withFileTypes: true })) {
+    const src = path.join(from, item.name), dst = path.join(to, item.name);
+    if (item.isDirectory()) moveContents(src, dst);
+    else if (!fs.existsSync(dst)) fs.renameSync(src, dst);
+  }
+  try { fs.rmdirSync(from); } catch {}
+}
+
+// Cada ventana ocupa un número (1, 2, 3...) con sus propios ajustes y su propia capturadora.
+const windows = new Map(); // webContents.id -> { win, slot, deviceId }
+const openFiles = new Map();
+let nextFileId = 1;
+
+function outputRoot() {
+  return process.env.SV_OUT || path.join(app.getPath('videos'), APP_NAME);
+}
+
+function safeName(name) {
+  return String(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '-');
+}
+
+function targetPath(folder, name) {
+  const dir = path.join(outputRoot(), safeName(folder));
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, safeName(name));
+}
+
+function entryOf(e) { return windows.get(e.sender.id); }
+
+function notifyOthers(exceptId) {
+  for (const [id, entry] of windows) {
+    if (id !== exceptId && !entry.win.isDestroyed()) entry.win.webContents.send('devices-changed');
+  }
+}
+
+function createWindow() {
+  const used = new Set([...windows.values()].map((w) => w.slot));
+  let slot = 1;
+  while (used.has(slot)) slot++;
+
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 720,
+    useContentSize: true,
+    minWidth: 640,
+    minHeight: 360,
+    backgroundColor: '#000000',
+    autoHideMenuBar: true,
+    title: slot === 1 ? APP_NAME : `${APP_NAME} ${slot}`,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+      spellcheck: false,
+    },
+  });
+  const id = win.webContents.id;
+  windows.set(id, { win, slot, deviceId: null });
+
+  win.setMenu(null);
+  win.loadFile(path.join(__dirname, 'index.html'), { query: { slot: String(slot) } });
+  win.once('ready-to-show', () => win.show());
+
+  // Mantiene el área de video (sin contar bordes ni barra de título) en 16:9 al redimensionar.
+  win.on('will-resize', (event, nb, details) => {
+    if (win.isFullScreen() || win.isMaximized()) return;
+    const [ww, wh] = win.getSize();
+    const [cw, ch] = win.getContentSize();
+    const fw = ww - cw, fh = wh - ch;
+    const old = win.getBounds();
+    const edge = (details && details.edge) || 'bottom-right';
+    let width = nb.width, height = nb.height;
+    if (edge === 'top' || edge === 'bottom') width = Math.round((height - fh) * 16 / 9) + fw;
+    else height = Math.round((width - fw) * 9 / 16) + fh;
+    const x = edge.includes('left') ? old.x + old.width - width : old.x;
+    const y = edge.includes('top') ? old.y + old.height - height : old.y;
+    event.preventDefault();
+    win.setBounds({ x, y, width, height });
+  });
+
+  const sendFs = () => { if (!win.isDestroyed()) win.webContents.send('fullscreen-changed', win.isFullScreen()); };
+  win.on('enter-full-screen', sendFs);
+  win.on('leave-full-screen', sendFs);
+  win.on('closed', () => {
+    windows.delete(id);
+    notifyOthers(id); // su capturadora quedó libre
+  });
+
+  if (SELFTEST) {
+    win.webContents.on('console-message', (e) => console.log(`[ventana ${slot}]`, e.message));
+  }
+  return win;
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  // Abrir la app otra vez crea una ventana nueva para otra capturadora.
+  app.on('second-instance', () => createWindow());
+
+  app.whenReady().then(() => {
+    // La app solo carga su propio contenido local: se permite cámara y micrófono.
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media'));
+    session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === 'media');
+
+    powerSaveBlocker.start('prevent-display-sleep');
+    createWindow();
+    for (let i = 1; i < SELFTEST_WINDOWS; i++) setTimeout(createWindow, 1500 * i);
+  });
+
+  app.on('window-all-closed', async () => {
+    for (const fh of openFiles.values()) { try { await fh.close(); } catch {} }
+    app.quit();
+  });
+}
+
+ipcMain.handle('app:info', (e) => ({
+  outputRoot: outputRoot(),
+  selftest: SELFTEST,
+  platform: process.platform,
+  slot: entryOf(e) ? entryOf(e).slot : 1,
+}));
+
+ipcMain.handle('window:new', () => { createWindow(); });
+
+ipcMain.handle('window:toggle-fullscreen', (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win) return false;
+  win.setFullScreen(!win.isFullScreen());
+  return win.isFullScreen();
+});
+
+ipcMain.handle('window:set-fullscreen', (e, value) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) win.setFullScreen(!!value);
+});
+
+// Capturadoras que ya están usando otras ventanas.
+ipcMain.handle('device:others', (e) => {
+  const taken = [];
+  for (const [id, entry] of windows) if (id !== e.sender.id && entry.deviceId) taken.push(entry.deviceId);
+  return taken;
+});
+
+ipcMain.handle('device:claim', (e, deviceId) => {
+  const entry = entryOf(e);
+  if (!entry) return;
+  const released = entry.deviceId && entry.deviceId !== deviceId;
+  entry.deviceId = deviceId || null;
+  if (released) notifyOthers(e.sender.id);
+});
+
+ipcMain.handle('folder:open', async (e, folder) => {
+  const dir = folder ? path.join(outputRoot(), safeName(folder)) : outputRoot();
+  fs.mkdirSync(dir, { recursive: true });
+  await shell.openPath(dir);
+});
+
+ipcMain.handle('file:save', async (e, folder, name, data) => {
+  const file = targetPath(folder, name);
+  await fs.promises.writeFile(file, Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+  return file;
+});
+
+// Grabación larga: se escribe a disco por posiciones conforme llega.
+ipcMain.handle('rec:open', async (e, folder, name) => {
+  const file = targetPath(folder, name);
+  const fh = await fs.promises.open(file, 'w');
+  const id = nextFileId++;
+  openFiles.set(id, fh);
+  return { id, file };
+});
+
+ipcMain.handle('rec:write', async (e, id, data, position) => {
+  const fh = openFiles.get(id);
+  if (!fh) throw new Error('Archivo de grabación cerrado');
+  await fh.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength), 0, data.byteLength, position);
+});
+
+ipcMain.handle('rec:close', async (e, id) => {
+  const fh = openFiles.get(id);
+  if (!fh) return;
+  openFiles.delete(id);
+  await fh.close();
+});
+
+let selftestPending = SELFTEST_WINDOWS;
+ipcMain.handle('selftest:done', async (e, result) => {
+  const entry = entryOf(e);
+  console.log(`SELFTEST_RESULT ventana ${entry ? entry.slot : '?'} ` + JSON.stringify(result));
+  try {
+    const image = await e.sender.capturePage();
+    fs.mkdirSync(outputRoot(), { recursive: true });
+    fs.writeFileSync(path.join(outputRoot(), `ui${entry ? entry.slot : ''}.png`), image.toPNG());
+  } catch {}
+  if (--selftestPending <= 0) setTimeout(() => app.quit(), 200);
+});
