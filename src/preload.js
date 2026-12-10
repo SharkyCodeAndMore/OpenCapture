@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   onFullscreen: (cb) => ipcRenderer.on('fullscreen-changed', (e, v) => cb(v)),
   devicesInUse: () => ipcRenderer.invoke('device:others'),
   claimDevice: (deviceId) => ipcRenderer.invoke('device:claim', deviceId),
+  diagnoseDevice: () => ipcRenderer.invoke('device:diagnose'),
   onDevicesChanged: (cb) => ipcRenderer.on('devices-changed', () => cb()),
   openFolder: (folder) => ipcRenderer.invoke('folder:open', folder),
   saveFile: (folder, name, data) => ipcRenderer.invoke('file:save', folder, name, data),

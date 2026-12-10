@@ -132,6 +132,18 @@ function showEmpty(title, text) {
   $('empty').classList.remove('hidden');
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Mientras la capturadora esté ocupada se vuelve a intentar sola cada pocos segundos.
+let retryTimer = null;
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => queue(async () => {
+    if (!liveTrack(videoStream, 'video')) await restart();
+  }), 4000);
+}
+function cancelRetry() { clearTimeout(retryTimer); retryTimer = null; }
+
 function stopStream(stream) { if (stream) stream.getTracks().forEach((t) => { t.onended = null; t.stop(); }); }
 
 async function openVideo(devices) {
@@ -160,22 +172,48 @@ async function openVideo(devices) {
   await window.api.claimDevice(device.deviceId);
 
   const [w, h] = settings.resolution.split('x').map(Number);
+  const constraints = {
+    video: {
+      deviceId: { exact: device.deviceId },
+      width: { ideal: w },
+      height: { ideal: h },
+      frameRate: { ideal: settings.fps },
+    },
+  };
+  const busy = (err) => err.name === 'NotReadableError' || err.name === 'AbortError';
   try {
-    videoStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        deviceId: { exact: device.deviceId },
-        width: { ideal: w },
-        height: { ideal: h },
-        frameRate: { ideal: settings.fps },
-      },
-    });
+    // Windows tarda un momento en soltar la capturadora (al cambiar ajustes o cuando la consola
+    // se duerme y despierta): antes de darla por ocupada se reintenta unas veces.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+        break;
+      } catch (err) {
+        if (!busy(err)) throw err;
+        if (attempt === 3) {
+          // Sigue ocupada: se cierran restos de OpenCapture y se busca qué programa la tiene.
+          const diag = await window.api.diagnoseDevice();
+          if (!diag.killed) { err.apps = diag.apps; throw err; }
+          await sleep(800);
+        } else if (attempt > 3) {
+          throw err;
+        } else {
+          await sleep(600);
+        }
+      }
+    }
   } catch (err) {
     window.api.claimDevice(null);
-    const inUse = err.name === 'NotReadableError' || err.name === 'AbortError';
-    showEmpty('No se pudo abrir la capturadora',
-      inUse ? 'Otra aplicación la está usando (por ejemplo OBS). Ciérrala y pulsa Reintentar.' : (err.message || err.name));
+    if (busy(err)) {
+      const who = err.apps && err.apps.length ? `La está usando: ${err.apps.join(', ')}. Ciérralo` : 'Otra aplicación la está usando. Ciérrala';
+      showEmpty('La capturadora está ocupada', `${who} y la imagen vuelve sola.`);
+    } else {
+      showEmpty('No se pudo abrir la capturadora', err.message || err.name);
+    }
+    scheduleRetry();
     return null;
   }
+  cancelRetry();
 
   const track = videoStream.getVideoTracks()[0];
   track.contentHint = 'motion';
@@ -519,6 +557,14 @@ async function selftest() {
   const result = { ok: false };
   try {
     await wait(6000);
+    // Con SV_SELFTEST=busy la capturadora empieza ocupada por otro programa: se mide cuánto tarda en recuperarse sola.
+    if (appInfo.selftest === 'busy') {
+      result.busyMessage = $('emptyTitle').textContent + ' | ' + $('emptyText').textContent;
+      const t0 = Date.now();
+      while (!liveTrack(videoStream, 'video') && Date.now() - t0 < 25000) await wait(250);
+      result.recoveredAfterMs = liveTrack(videoStream, 'video') ? Date.now() - t0 : null;
+      await wait(3000);
+    }
     const vt = liveTrack(videoStream, 'video'), at = liveTrack(audioStream, 'audio');
     result.video = vt ? { label: vt.label, ...vt.getSettings() } : null;
     result.audio = at ? { label: at.label, ...at.getSettings() } : null;

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, shell, session, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { execFile } = require('child_process');
 
 const APP_NAME = 'OpenCapture';
 const OLD_NAME = 'Switch Viewer';
@@ -106,6 +107,25 @@ function createWindow() {
   win.setMenu(null);
   win.loadFile(path.join(__dirname, 'index.html'), { query: { slot: String(slot) } });
   win.once('ready-to-show', () => win.show());
+  // Nunca dejar una ventana invisible ocupando la capturadora.
+  setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); }, 3000);
+
+  // Si la ventana se cuelga o su proceso muere, se recarga: así suelta la capturadora y la vuelve a abrir.
+  let hangTimer = null;
+  win.on('unresponsive', () => {
+    clearTimeout(hangTimer);
+    hangTimer = setTimeout(() => {
+      if (!win.isDestroyed()) win.webContents.forcefullyCrashRenderer();
+    }, 8000);
+  });
+  win.on('responsive', () => clearTimeout(hangTimer));
+  win.webContents.on('render-process-gone', (e, details) => {
+    clearTimeout(hangTimer);
+    console.error(`Ventana ${slot}: el proceso terminó (${details.reason}), recargando.`);
+    const entry = windows.get(id);
+    if (entry) entry.deviceId = null;
+    if (!win.isDestroyed() && details.reason !== 'clean-exit') win.webContents.reload();
+  });
 
   // Mantiene el área de video (sin contar bordes ni barra de título) en 16:9 al redimensionar.
   win.on('will-resize', (event, nb, details) => {
@@ -128,6 +148,7 @@ function createWindow() {
   win.on('enter-full-screen', sendFs);
   win.on('leave-full-screen', sendFs);
   win.on('closed', () => {
+    clearTimeout(hangTimer);
     windows.delete(id);
     notifyOthers(id); // su capturadora quedó libre
   });
@@ -155,10 +176,70 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', async () => {
+    // Si algo se atora al cerrar, la app termina igual para no quedar en segundo plano con la capturadora.
+    setTimeout(() => app.exit(0), 4000).unref();
     for (const fh of openFiles.values()) { try { await fh.close(); } catch {} }
     app.quit();
   });
 }
+
+// ---------- Capturadora ocupada ----------
+
+// Programas que suelen tomar capturadoras y cámaras.
+const KNOWN_APPS = {
+  'obs64.exe': 'OBS Studio',
+  'obs32.exe': 'OBS Studio',
+  'streamlabs obs.exe': 'Streamlabs',
+  'streamlabs desktop.exe': 'Streamlabs',
+  'xsplit.core.exe': 'XSplit',
+  'twitchstudio.exe': 'Twitch Studio',
+  'vmix64.exe': 'vMix',
+  '4k capture utility.exe': 'Elgato 4K Capture Utility',
+  'gamecapture.exe': 'Elgato Game Capture',
+  'windowscamera.exe': 'Cámara de Windows',
+  'potplayermini64.exe': 'PotPlayer',
+  'vlc.exe': 'VLC',
+  'ffmpeg.exe': 'ffmpeg',
+  'switch viewer.exe': 'Switch Viewer (versión vieja de esta app)',
+};
+
+function listProcesses() {
+  return new Promise((resolve) => {
+    const script = 'Get-CimInstance Win32_Process | Select-Object Name,ProcessId,ExecutablePath | ConvertTo-Json -Compress';
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
+      { windowsHide: true, timeout: 10000, maxBuffer: 16 * 2 ** 20 }, (err, stdout) => {
+        if (err) return resolve([]);
+        try { resolve([].concat(JSON.parse(stdout))); } catch { resolve([]); }
+      });
+  });
+}
+
+// Busca restos de OpenCapture que quedaron vivos de una sesión anterior y los cierra,
+// y avisa qué otros programas abiertos podrían estar usando la capturadora.
+ipcMain.handle('device:diagnose', async () => {
+  if (process.platform !== 'win32') return { killed: 0, apps: [] };
+  const procs = await listProcesses();
+  const own = new Set(app.getAppMetrics().map((m) => m.pid));
+  own.add(process.pid);
+  const exeName = path.basename(process.execPath).toLowerCase();
+  const exePath = process.execPath.toLowerCase();
+
+  let killed = 0;
+  const apps = new Set();
+  for (const p of procs) {
+    const name = String(p.Name || '').toLowerCase();
+    const file = String(p.ExecutablePath || '').toLowerCase();
+    const leftover = !own.has(p.ProcessId)
+      && (file === exePath || (exeName === 'opencapture.exe' && name === 'opencapture.exe'));
+    if (leftover && !SELFTEST) {
+      try { process.kill(p.ProcessId); killed++; } catch {}
+    } else if (KNOWN_APPS[name]) {
+      apps.add(KNOWN_APPS[name]);
+    }
+  }
+  if (killed) console.log(`Se cerraron ${killed} procesos sobrantes de OpenCapture.`);
+  return { killed, apps: [...apps] };
+});
 
 ipcMain.handle('app:info', (e) => ({
   outputRoot: outputRoot(),
