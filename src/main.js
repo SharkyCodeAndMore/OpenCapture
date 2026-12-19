@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, session, powerSaveBlocker } = requir
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
+const { DiscordPresence } = require('./discord');
 
 const APP_NAME = 'OpenCapture';
 const OLD_NAME = 'Switch Viewer';
@@ -19,6 +20,9 @@ if (SELFTEST === 'fake') {
 
 // La prueba automática usa su propio perfil para poder correr con la app abierta.
 if (SELFTEST) app.setPath('userData', path.join(app.getPath('temp'), 'opencapture-selftest'));
+
+// Mismo ID que el acceso directo del instalador: así la barra de tareas usa el ícono de OpenCapture.
+if (process.platform === 'win32') app.setAppUserModelId('local.switchviewer.app');
 else migrateFromOldName();
 
 // La app se llamaba "Switch Viewer": la primera vez se traen sus ajustes y sus archivos guardados.
@@ -67,7 +71,12 @@ function safeName(name) {
 function targetPath(folder, name) {
   const dir = path.join(outputRoot(), safeName(folder));
   fs.mkdirSync(dir, { recursive: true });
-  return path.join(dir, safeName(name));
+  // Dos archivos en el mismo segundo no se pisan: el segundo lleva (2), (3)...
+  const clean = safeName(name);
+  const ext = path.extname(clean), base = clean.slice(0, clean.length - ext.length);
+  let file = path.join(dir, clean);
+  for (let n = 2; fs.existsSync(file); n++) file = path.join(dir, `${base} (${n})${ext}`);
+  return file;
 }
 
 function entryOf(e) { return windows.get(e.sender.id); }
@@ -84,6 +93,7 @@ function createWindow() {
   while (used.has(slot)) slot++;
 
   const win = new BrowserWindow({
+    icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     width: 1280,
     height: 720,
     useContentSize: true,
@@ -151,6 +161,7 @@ function createWindow() {
     clearTimeout(hangTimer);
     windows.delete(id);
     notifyOthers(id); // su capturadora quedó libre
+    updatePresence();
   });
 
   if (SELFTEST) {
@@ -178,10 +189,42 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', async () => {
     // Si algo se atora al cerrar, la app termina igual para no quedar en segundo plano con la capturadora.
     setTimeout(() => app.exit(0), 4000).unref();
+    discord.stop();
     for (const fh of openFiles.values()) { try { await fh.close(); } catch {} }
     app.quit();
   });
 }
+
+// ---------- Estado en Discord ----------
+
+const discord = new DiscordPresence();
+const presenceStart = Date.now();
+
+// Junta lo que reporta cada ventana: "OpenCapture - Switch", o "OpenCapture - 2 consolas" con varias.
+function updatePresence() {
+  if (SELFTEST) return;
+  const list = [...windows.values()]
+    .filter((w) => w.presence && w.presence.enabled)
+    .sort((a, b) => a.slot - b.slot);
+  if (!list.length) return discord.set(null);
+  const live = list.filter((w) => w.presence.live);
+  const main = (live[0] || list[0]).presence;
+  let details = `OpenCapture - ${main.label}`;
+  if (live.length > 1) details = `OpenCapture - ${live.length} consolas`;
+  discord.set({ details, state: live.length ? undefined : 'Sin señal', start: presenceStart });
+}
+
+ipcMain.handle('presence:update', (e, p) => {
+  const entry = entryOf(e);
+  if (!entry || !p) return discord.available;
+  entry.presence = {
+    enabled: !!p.enabled,
+    live: !!p.live,
+    label: String(p.label || 'Original').slice(0, 60),
+  };
+  updatePresence();
+  return discord.available;
+});
 
 // ---------- Capturadora ocupada ----------
 

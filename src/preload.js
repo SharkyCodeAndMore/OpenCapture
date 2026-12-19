@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('app:info'),
+  setPresence: (p) => ipcRenderer.invoke('presence:update', p),
   newWindow: () => ipcRenderer.invoke('window:new'),
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
   setFullscreen: (v) => ipcRenderer.invoke('window:set-fullscreen', v),

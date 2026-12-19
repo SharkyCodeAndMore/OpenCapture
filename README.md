@@ -10,7 +10,8 @@ Proyecto personal, sin relación con Nintendo ni con ningún fabricante de captu
 - **Búfer de repetición** como el de OBS: guarda los últimos 15 segundos a 5 minutos con una tecla.
 - **Grabación** continua a MP4 (H.264 + AAC), codificada con la tarjeta gráfica cuando está disponible.
 - **Capturas de pantalla** en PNG a resolución completa.
-- **Ajustes de imagen:** brillo, contraste y saturación.
+- **Color y luz:** rango de la señal (completo o limitado), exposición, altas luces, medios tonos, sombras, contraste, intensidad, saturación, temperatura y matiz, procesados en la tarjeta gráfica. Preajustes con nombre y comparación con el original (mantener V).
+- **Estado en Discord:** muestra "Jugando a OpenCapture" con el nombre del preajuste (se puede apagar en Ajustes).
 - **Varias ventanas**, cada una con su propia capturadora, para ver más de una consola a la vez.
 - **Resolución y cuadros por segundo** configurables, hasta lo que soporte la capturadora (opciones hasta 4K y 120 fps).
 
@@ -31,6 +32,7 @@ Los archivos se guardan en `Videos\OpenCapture`, en las carpetas `Clips`, `Graba
 | `Ctrl+N` | Nueva ventana para otra capturadora |
 | `O` | Abrir la carpeta de archivos |
 | `A` | Ajustes |
+| `V` (mantener) | Ver la imagen original, sin corrección de color |
 | `H` | Ayuda de atajos |
 
 ## Requisitos

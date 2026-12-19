@@ -50,7 +50,7 @@ body.idle { cursor: none; }
   font-feature-settings: "liga";
 }
 
-#video {
+#video, #colorView {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -58,6 +58,32 @@ body.idle { cursor: none; }
   object-fit: contain;
   background: #000;
 }
+/* La vista corregida tapa al video; el video sigue corriendo debajo como fuente. */
+#colorView { pointer-events: none; }
+
+h4 {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.preset-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.preset-row select { margin-top: 0; }
+.preset-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+.preset-row input[type="text"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.icon-btn:disabled { opacity: 0.35; cursor: default; background: transparent; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill.orig { color: #fff; background: rgba(40, 40, 46, 0.85); }
 
 /* Estado sin señal */
 .empty {

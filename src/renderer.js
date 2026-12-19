@@ -10,24 +10,34 @@ const DEFAULTS = {
   bufferEnabled: true,
   bufferSeconds: 30,
   quality: 1,
-  brightness: 100,
-  contrast: 100,
-  saturation: 100,
+  color: { ...COLOR_NEUTRAL },
+  presetLabel: 'Original', // lo que se muestra en Discord
+  discord: true,
 };
 
-let settings = { ...DEFAULTS };
+let settings = { ...DEFAULTS, color: { ...COLOR_NEUTRAL } };
 // Cada ventana (1, 2, 3...) guarda sus propios ajustes y usa su propia capturadora.
 const SLOT = Number(new URLSearchParams(location.search).get('slot')) || 1;
 const SETTINGS_KEY = SLOT === 1 ? 'sv-settings' : `sv-settings-${SLOT}`;
 const FILE_TAG = SLOT === 1 ? '' : ` (ventana ${SLOT})`;
 if (SLOT > 1) document.title = `OpenCapture ${SLOT}`;
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch {}
+settings.color = { ...COLOR_NEUTRAL, ...settings.color };
+// Los controles de la versión 0.3 (brillo, contraste y saturación en %) pasan a los nuevos.
+if ('brightness' in settings || 'saturation' in settings || 'contrast' in settings) {
+  const clampPct = (v) => Math.max(-100, Math.min(100, Math.round(v)));
+  if (settings.brightness && settings.brightness !== 100) settings.color.exposure = Math.round(Math.log2(settings.brightness / 100) * 100);
+  if (settings.contrast && settings.contrast !== 100) settings.color.contrast = clampPct(settings.contrast - 100);
+  if (settings.saturation !== undefined && settings.saturation !== 100) settings.color.saturation = clampPct(settings.saturation - 100);
+  delete settings.brightness; delete settings.contrast; delete settings.saturation;
+}
 const persist = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 const CAPTURE_HINT = /ugreen|capture|hdmi|usb video|usb3|cam link|elgato|avermedia|game/i;
 const FOLDERS = { clips: 'Clips', recordings: 'Grabaciones', shots: 'Capturas' };
 
 const video = $('video');
+const colorView = new ColorView(video, $('colorView'));
 const recorder = new Recorder();
 let appInfo = { outputRoot: '', selftest: '' };
 let videoStream = null;
@@ -130,6 +140,22 @@ function showEmpty(title, text) {
   $('emptyTitle').textContent = title;
   $('emptyText').textContent = text;
   $('empty').classList.remove('hidden');
+  reportPresence();
+}
+
+// Estado en Discord: "OpenCapture - <preajuste>".
+let discordAvailable = true;
+function reportPresence() {
+  const live = $('empty').classList.contains('hidden') && !!video.srcObject;
+  window.api.setPresence({ enabled: settings.discord, live, label: settings.presetLabel })
+    .then((ok) => { discordAvailable = ok; $('discordHint').classList.toggle('hidden', ok); })
+    .catch(() => {});
+}
+function setPresetLabel(label) {
+  if (settings.presetLabel === label) return;
+  settings.presetLabel = label;
+  persist();
+  reportPresence();
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -221,6 +247,7 @@ async function openVideo(devices) {
   video.srcObject = videoStream;
   $('empty').classList.add('hidden');
   updateSignalInfo(track);
+  reportPresence();
   return device;
 }
 
@@ -396,13 +423,17 @@ const toggleRecording = () => queue(() => (recorder.recording ? stopRecording() 
 
 async function screenshot() {
   if (!video.videoWidth) return toast('No hay imagen que capturar', 'videocam_off');
-  const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const ctx = canvas.getContext('2d');
-  ctx.filter = imageFilter();
-  ctx.drawImage(video, 0, 0);
-  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  let blob;
+  if (colorView.active && colorView.render()) {
+    // Con corrección de color: se guarda tal como se ve (se toma justo después de dibujar).
+    blob = await new Promise((r) => $('colorView').toBlob(r, 'image/png'));
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  }
   const data = new Uint8Array(await blob.arrayBuffer());
   const file = await window.api.saveFile(FOLDERS.shots, `Captura ${stamp()}${FILE_TAG}.png`, data);
   toast('Captura guardada', 'photo_camera');
@@ -477,30 +508,165 @@ bindSetting('quality', 'quality', Number, () => queue(async () => {
 }));
 $('bufferEnabled').onchange = (e) => { e.target.blur(); toggleBuffer(); };
 
-// Ajustes de imagen (brillo, contraste, saturación)
-const IMAGE_KEYS = ['brightness', 'contrast', 'saturation'];
-function imageFilter() {
-  if (IMAGE_KEYS.every((k) => settings[k] === 100)) return 'none';
-  return `brightness(${settings.brightness}%) contrast(${settings.contrast}%) saturate(${settings.saturation}%)`;
-}
-function applyImage() {
-  video.style.filter = imageFilter();
-  for (const k of IMAGE_KEYS) {
-    $(k).value = settings[k];
-    $(k + 'Val').textContent = settings[k] + ' %';
+// ---------- Imagen: color y luz ----------
+
+const signed = (v) => (v > 0 ? '+' : '') + v;
+const SLIDERS = {
+  lightSliders: [
+    { key: 'exposure', label: 'Exposición', min: -200, max: 200, step: 5, fmt: (v) => (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV' },
+    { key: 'highlights', label: 'Altas luces', min: -100, max: 100 },
+    { key: 'midtones', label: 'Medios tonos', min: -100, max: 100 },
+    { key: 'shadows', label: 'Sombras', min: -100, max: 100 },
+    { key: 'contrast', label: 'Contraste', min: -100, max: 100 },
+  ],
+  colorSliders: [
+    { key: 'vibrance', label: 'Intensidad', min: -100, max: 100 },
+    { key: 'saturation', label: 'Saturación', min: -100, max: 100 },
+    { key: 'temperature', label: 'Temperatura', min: -100, max: 100, fmt: (v) => (v ? signed(v) + (v > 0 ? ' cálida' : ' fría') : '0') },
+    { key: 'tint', label: 'Matiz', min: -100, max: 100, fmt: (v) => (v ? signed(v) + (v > 0 ? ' magenta' : ' verde') : '0') },
+  ],
+};
+
+const BUILTIN_PRESETS = {
+  'Original': {},
+  'Menos luz': { highlights: -20, midtones: -30 },
+  'Colores vivos': { vibrance: 35, contrast: 10 },
+};
+let userPresets = {};
+try { userPresets = JSON.parse(localStorage.getItem('sv-color-presets') || '{}'); } catch {}
+const savePresets = () => localStorage.setItem('sv-color-presets', JSON.stringify(userPresets));
+
+const sliderInputs = {};
+for (const [container, list] of Object.entries(SLIDERS)) {
+  for (const s of list) {
+    const label = document.createElement('label');
+    label.className = 'slider';
+    label.append(s.label + ' ');
+    const out = document.createElement('output');
+    const input = document.createElement('input');
+    Object.assign(input, { type: 'range', min: s.min, max: s.max, step: s.step || 1 });
+    input.title = 'Doble clic para regresar a cero';
+    label.append(out, input);
+    $(container).append(label);
+    sliderInputs[s.key] = { input, out, fmt: s.fmt || signed };
+    input.oninput = () => {
+      settings.color[s.key] = Number(input.value);
+      $('presetSelect').value = '';
+      applyColor();
+    };
+    input.onchange = () => { persist(); setPresetLabel(customLabel()); };
+    input.ondblclick = () => { settings.color[s.key] = 0; $('presetSelect').value = ''; applyColor(); persist(); setPresetLabel(customLabel()); };
   }
 }
-for (const k of IMAGE_KEYS) {
-  $(k).oninput = (e) => { settings[k] = Number(e.target.value); persist(); applyImage(); };
+
+const customLabel = () => (Object.keys(COLOR_NEUTRAL).every((k) => !settings.color[k]) ? 'Original' : 'Ajuste personalizado');
+
+function fillPresets(selected = '') {
+  const items = [['', 'Elegir preajuste']];
+  for (const name of Object.keys(BUILTIN_PRESETS)) items.push(['b:' + name, name]);
+  for (const name of Object.keys(userPresets).sort()) items.push(['u:' + name, name + ' (tuyo)']);
+  fillSelect($('presetSelect'), items, selected);
+  $('presetDelete').disabled = !selected.startsWith('u:');
 }
-$('imageReset').onclick = () => {
-  for (const k of IMAGE_KEYS) settings[k] = 100;
+
+function applyColor() {
+  const c = settings.color;
+  for (const [key, s] of Object.entries(sliderInputs)) {
+    s.input.value = c[key];
+    s.out.textContent = s.fmt(c[key]);
+  }
+  $('colorRange').value = String(c.range);
+  colorView.set(c);
+}
+
+$('colorRange').onchange = (e) => {
+  settings.color.range = Number(e.target.value);
+  e.target.blur();
   persist();
-  applyImage();
+  applyColor();
+  $('presetSelect').value = '';
+  setPresetLabel(customLabel());
 };
-applyImage();
+$('presetSelect').onchange = (e) => {
+  const v = e.target.value;
+  e.target.blur();
+  $('presetDelete').disabled = !v.startsWith('u:');
+  if (!v) return;
+  const preset = v.startsWith('b:') ? BUILTIN_PRESETS[v.slice(2)] : userPresets[v.slice(2)];
+  settings.color = { ...COLOR_NEUTRAL, ...preset };
+  persist();
+  applyColor();
+  setPresetLabel(v.slice(2));
+};
+$('presetSave').onclick = () => {
+  const name = $('presetName').value.trim();
+  if (!name) { $('presetName').focus(); return toast('Escribe un nombre para el preajuste', 'edit'); }
+  if (BUILTIN_PRESETS[name]) return toast('Ese nombre ya lo usa un preajuste incluido', 'error', true);
+  userPresets[name] = { ...settings.color };
+  savePresets();
+  $('presetName').value = '';
+  $('presetName').blur();
+  fillPresets('u:' + name);
+  setPresetLabel(name);
+  toast(`Preajuste "${name}" guardado`, 'save');
+};
+$('presetName').onkeydown = (e) => { if (e.key === 'Enter') $('presetSave').click(); };
+$('presetDelete').onclick = () => {
+  const v = $('presetSelect').value;
+  if (!v.startsWith('u:')) return;
+  delete userPresets[v.slice(2)];
+  savePresets();
+  fillPresets();
+  toast('Preajuste borrado', 'delete');
+};
+$('imageReset').onclick = () => {
+  settings.color = { ...COLOR_NEUTRAL };
+  persist();
+  fillPresets();
+  applyColor();
+  setPresetLabel('Original');
+};
+
+// Comparar: mientras se mantiene, se ve la señal original.
+function setCompare(on) {
+  colorView.setBypass(on);
+  $('origPill').classList.toggle('hidden', !on);
+  $('compareBtn').classList.toggle('active', on);
+}
+$('compareBtn').onpointerdown = (e) => { e.preventDefault(); setCompare(true); };
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('compareBtn').addEventListener(ev, () => setCompare(false));
+window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'v') setCompare(false); });
+window.addEventListener('blur', () => setCompare(false));
+
+if (!colorView.supported) {
+  $('colorControls').classList.add('hidden');
+  $('colorUnsupported').classList.remove('hidden');
+}
+// Al abrir, se vuelve a marcar el preajuste que estaba elegido.
+{
+  const name = settings.presetLabel;
+  const same = (p) => Object.keys(COLOR_NEUTRAL).every((k) => (p[k] || 0) === (settings.color[k] || 0));
+  let sel = '';
+  if (userPresets[name] && same(userPresets[name])) sel = 'u:' + name;
+  else if (BUILTIN_PRESETS[name] && same(BUILTIN_PRESETS[name])) sel = 'b:' + name;
+  fillPresets(sel);
+}
+applyColor();
+
+$('discord').checked = settings.discord;
+$('discord').onchange = (e) => { e.target.blur(); settings.discord = e.target.checked; persist(); reportPresence(); };
 
 window.addEventListener('keydown', (e) => {
+  // Mientras se escribe un nombre de preajuste no se activan los atajos.
+  if (e.target.tagName === 'INPUT' && e.target.type === 'text') {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    if (!e.repeat) setCompare(true);
+    return;
+  }
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n') {
     e.preventDefault();
     if (!e.repeat) window.api.newWindow();
@@ -555,6 +721,8 @@ window.addEventListener('beforeunload', () => { stopStream(videoStream); stopStr
 async function selftest() {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const result = { ok: false };
+  settings.color = { ...COLOR_NEUTRAL };
+  applyColor();
   try {
     await wait(6000);
     // Con SV_SELFTEST=busy la capturadora empieza ocupada por otro programa: se mide cuánto tarda en recuperarse sola.
@@ -576,11 +744,44 @@ async function selftest() {
     await wait(4000);
     result.recording = await stopRecording();
     result.screenshot = await screenshot();
+
+    // Corrección de color: se mide la luminancia media y la de los puntos más claros, antes y después.
+    const measure = (source) => {
+      const c = document.createElement('canvas');
+      c.width = 160; c.height = 90;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(source, 0, 0, c.width, c.height);
+      const px = ctx.getImageData(0, 0, c.width, c.height).data;
+      const lum = [];
+      for (let i = 0; i < px.length; i += 4) lum.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]);
+      lum.sort((a, b) => a - b);
+      return { mean: Math.round(lum.reduce((a, b) => a + b, 0) / lum.length), top: Math.round(lum[Math.floor(lum.length * 0.99)]) };
+    };
+    const tryColor = (p) => {
+      settings.color = { ...COLOR_NEUTRAL, ...p };
+      applyColor();
+      colorView.render();
+      return { active: colorView.active, ...measure($('colorView')) };
+    };
+    result.color = {
+      webgl2: colorView.supported,
+      original: measure(video),
+      midtonesMinus50: tryColor({ midtones: -50 }),
+      exposureMinus1: tryColor({ exposure: -100 }),
+      rangeFullToLimited: tryColor({ range: 2 }),
+    };
+    setCompare(true);
+    result.color.bypassWhileComparing = !colorView.active;
+    setCompare(false);
+    settings.color = { ...COLOR_NEUTRAL, midtones: -40, vibrance: 30 };
+    applyColor();
+    result.color.shot = await screenshot();
     result.ok = true;
   } catch (err) {
     result.error = String(err && err.stack || err);
   }
   toggle(panel, true);
+  if (appInfo.selftest === 'fake') $('colorRange').closest('section').scrollIntoView();
   wake();
   await wait(1200);
   window.api.selftestDone(result);

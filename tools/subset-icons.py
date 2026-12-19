@@ -16,6 +16,7 @@ ICONS = [
     "photo_camera", "replay_30", "radio_button_checked", "stop_circle", "movie",
     "folder_open", "add_box", "keyboard", "settings", "fullscreen", "fullscreen_exit",
     "close", "restart_alt", "info", "error",
+    "compare", "save", "delete", "edit",
 ]
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
