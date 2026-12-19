@@ -102,7 +102,6 @@ class DiscordPresence {
       type: 0,
       details: a.details,
       state: a.state || undefined,
-      status_display_type: 2, // en la lista de miembros se lee el detalle ("OpenCapture - Switch")
       timestamps: { start: a.start },
       instance: false,
     } : null;

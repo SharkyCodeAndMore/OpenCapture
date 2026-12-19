@@ -200,7 +200,7 @@ if (!app.requestSingleInstanceLock()) {
 const discord = new DiscordPresence();
 const presenceStart = Date.now();
 
-// Junta lo que reporta cada ventana: "OpenCapture - Switch", o "OpenCapture - 2 consolas" con varias.
+// Junta lo que reporta cada ventana: el preajuste ("Switch"), o "2 consolas" con varias. Discord ya pone "OpenCapture" arriba.
 function updatePresence() {
   if (SELFTEST) return;
   const list = [...windows.values()]
@@ -209,8 +209,8 @@ function updatePresence() {
   if (!list.length) return discord.set(null);
   const live = list.filter((w) => w.presence.live);
   const main = (live[0] || list[0]).presence;
-  let details = `OpenCapture - ${main.label}`;
-  if (live.length > 1) details = `OpenCapture - ${live.length} consolas`;
+  let details = main.label;
+  if (live.length > 1) details = `${live.length} consolas`;
   discord.set({ details, state: live.length ? undefined : 'Sin señal', start: presenceStart });
 }
 
