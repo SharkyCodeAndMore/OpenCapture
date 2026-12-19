@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, shell, session, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, powerSaveBlocker, dialog, safeStorage, net } = require('electron');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -13,7 +14,7 @@ const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-if (SELFTEST === 'fake') {
+if (['fake', 'gallery', 'editor', 'tutorial'].includes(SELFTEST)) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream');
   app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 }
@@ -210,8 +211,12 @@ function updatePresence() {
   const live = list.filter((w) => w.presence.live);
   const main = (live[0] || list[0]).presence;
   let details = main.label;
-  if (live.length > 1) details = `${live.length} consolas`;
-  discord.set({ details, state: live.length ? undefined : 'Sin señal', start: presenceStart });
+  let image = main.image;
+  if (live.length > 1) { details = `${live.length} consolas`; image = ''; }
+  discord.set({
+    details, state: live.length ? undefined : 'Sin señal', start: presenceStart,
+    image, smallImage: image ? main.smallImage : '',
+  });
 }
 
 ipcMain.handle('presence:update', (e, p) => {
@@ -221,9 +226,93 @@ ipcMain.handle('presence:update', (e, p) => {
     enabled: !!p.enabled,
     live: !!p.live,
     label: String(p.label || 'Original').slice(0, 60),
+    image: /^https:\/\//.test(p.image || '') ? p.image : '',
+    smallImage: /^https:\/\//.test(p.smallImage || '') ? p.smallImage : '',
   };
   updatePresence();
   return discord.available;
+});
+
+// ---------- Imágenes de preajustes en internet (para Discord) ----------
+// Cada usuario conecta su propio almacenamiento (por ejemplo el Worker de tools/discord-images-worker).
+// La clave se guarda cifrada con el sistema (safeStorage) y nunca sale hacia la ventana.
+
+const imagesFile = () => path.join(app.getPath('userData'), 'discord-imagenes.json');
+let imagesCfg = null;
+function loadImages() {
+  if (imagesCfg) return imagesCfg;
+  try { imagesCfg = JSON.parse(fs.readFileSync(imagesFile(), 'utf8')); } catch { imagesCfg = {}; }
+  imagesCfg.uploaded = imagesCfg.uploaded || {};
+  return imagesCfg;
+}
+function saveImages() { fs.writeFileSync(imagesFile(), JSON.stringify(imagesCfg)); }
+function imagesToken() {
+  const c = loadImages();
+  if (!c.token) return '';
+  try { return c.encrypted ? safeStorage.decryptString(Buffer.from(c.token, 'base64')) : c.token; } catch { return ''; }
+}
+function imagesStatus() {
+  const c = loadImages();
+  let host = '';
+  try { host = c.url ? new URL(c.url).host : ''; } catch {}
+  return { connected: !!(c.url && imagesToken()), host };
+}
+
+ipcMain.handle('images:status', () => imagesStatus());
+
+ipcMain.handle('images:import', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const pick = await dialog.showOpenDialog(win, {
+    title: 'Importar conexión de imágenes',
+    filters: [{ name: 'Conexión de OpenCapture', extensions: ['json'] }],
+    properties: ['openFile'],
+  });
+  if (pick.canceled || !pick.filePaths[0]) return { ...imagesStatus(), canceled: true };
+  let data;
+  try { data = JSON.parse(fs.readFileSync(pick.filePaths[0], 'utf8')); } catch { return { ...imagesStatus(), error: 'El archivo no es válido' }; }
+  const url = String(data.url || '').replace(/\/+$/, '');
+  if (!/^https:\/\/\S+$/.test(url) || !data.token) return { ...imagesStatus(), error: 'Al archivo le falta la dirección o la clave' };
+  const enc = safeStorage.isEncryptionAvailable();
+  imagesCfg = {
+    url,
+    token: enc ? safeStorage.encryptString(String(data.token)).toString('base64') : String(data.token),
+    encrypted: enc,
+    uploaded: {},
+  };
+  saveImages();
+  return imagesStatus();
+});
+
+ipcMain.handle('images:disconnect', () => {
+  imagesCfg = { uploaded: {} };
+  try { fs.unlinkSync(imagesFile()); } catch {}
+  return imagesStatus();
+});
+
+// Sube una imagen PNG y devuelve su enlace público. El nombre sale del contenido: si ya se subió, no se repite.
+ipcMain.handle('images:upload', async (e, bytes) => {
+  const c = loadImages();
+  const token = imagesToken();
+  if (!c.url || !token || !bytes || bytes.byteLength > 1024 * 1024) return '';
+  const buf = Buffer.from(bytes);
+  const name = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32);
+  if (c.uploaded[name]) return c.uploaded[name];
+  try {
+    const res = await net.fetch(`${c.url}/i/${name}.png`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'image/png' },
+      body: buf,
+    });
+    if (!res.ok) { console.error('Imágenes: la subida falló', res.status); return ''; }
+    const j = await res.json();
+    if (!/^https:\/\//.test(j.url || '')) return '';
+    c.uploaded[name] = j.url;
+    saveImages();
+    return j.url;
+  } catch (err) {
+    console.error('Imágenes: sin conexión', err.message);
+    return '';
+  }
 });
 
 // ---------- Capturadora ocupada ----------
@@ -318,6 +407,12 @@ ipcMain.handle('device:claim', (e, deviceId) => {
   const released = entry.deviceId && entry.deviceId !== deviceId;
   entry.deviceId = deviceId || null;
   if (released) notifyOthers(e.sender.id);
+});
+
+// Solo abre en el navegador páginas del repositorio de OpenCapture.
+const REPO_URL = 'https://github.com/SharkyCodeAndMore/OpenCapture';
+ipcMain.handle('link:open', async (e, url) => {
+  if (typeof url === 'string' && (url === REPO_URL || url.startsWith(REPO_URL + '/'))) await shell.openExternal(url);
 });
 
 ipcMain.handle('folder:open', async (e, folder) => {

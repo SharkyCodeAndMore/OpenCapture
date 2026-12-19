@@ -11,7 +11,8 @@ Proyecto personal, sin relación con Nintendo ni con ningún fabricante de captu
 - **Grabación** continua a MP4 (H.264 + AAC), codificada con la tarjeta gráfica cuando está disponible.
 - **Capturas de pantalla** en PNG a resolución completa.
 - **Color y luz:** rango de la señal (completo o limitado), exposición, altas luces, medios tonos, sombras, contraste, intensidad, saturación, temperatura y matiz, procesados en la tarjeta gráfica. Preajustes con nombre y comparación con el original (mantener V).
-- **Estado en Discord:** muestra "Jugando a OpenCapture" con el nombre del preajuste (se puede apagar en Ajustes).
+- **Galería de preajustes** al abrir la app: mosaicos con nombre e ícono (imagen propia o ícono con color); se elige con flechas y Enter, y se abre con G.
+- **Estado en Discord:** muestra "Jugando a OpenCapture" con el nombre del preajuste (se puede apagar en Ajustes). Opcionalmente, también la imagen del preajuste si conectas tu propio almacenamiento de imágenes (ver [tools/discord-images-worker](tools/discord-images-worker/LEEME.md)).
 - **Varias ventanas**, cada una con su propia capturadora, para ver más de una consola a la vez.
 - **Resolución y cuadros por segundo** configurables, hasta lo que soporte la capturadora (opciones hasta 4K y 120 fps).
 
@@ -32,6 +33,7 @@ Los archivos se guardan en `Videos\OpenCapture`, en las carpetas `Clips`, `Graba
 | `Ctrl+N` | Nueva ventana para otra capturadora |
 | `O` | Abrir la carpeta de archivos |
 | `A` | Ajustes |
+| `G` | Galería de preajustes |
 | `V` (mantener) | Ver la imagen original, sin corrección de color |
 | `H` | Ayuda de atajos |
 

@@ -12,6 +12,7 @@ const DEFAULTS = {
   quality: 1,
   color: { ...COLOR_NEUTRAL },
   presetLabel: 'Original', // lo que se muestra en Discord
+  presetId: '',
   discord: true,
 };
 
@@ -143,13 +144,77 @@ function showEmpty(title, text) {
   reportPresence();
 }
 
-// Estado en Discord: "OpenCapture - <preajuste>".
+// Estado en Discord: "OpenCapture" y debajo el preajuste; con almacenamiento conectado, también su imagen.
 let discordAvailable = true;
-function reportPresence() {
+let imagesConnected = false;
+let presenceSeq = 0;
+async function reportPresence() {
+  const seq = ++presenceSeq;
   const live = $('empty').classList.contains('hidden') && !!video.srcObject;
-  window.api.setPresence({ enabled: settings.discord, live, label: settings.presetLabel })
+  let p = null;
+  try { p = findPreset(settings.presetId); } catch {} // todavía no se cargan los preajustes
+  let image = '', smallImage = '';
+  if (settings.discord && imagesConnected && p) {
+    [image, smallImage] = await Promise.all([presetImageUrl(p), appIconUrl()]);
+    if (seq !== presenceSeq) return; // llegó un cambio más nuevo mientras se subía
+  }
+  window.api.setPresence({ enabled: settings.discord, live, label: settings.presetLabel, image, smallImage })
     .then((ok) => { discordAvailable = ok; $('discordHint').classList.toggle('hidden', ok); })
     .catch(() => {});
+}
+
+// Imagen del preajuste para Discord: su imagen o su ícono con color, en PNG de 256 px.
+const imageUrlCache = new Map();
+async function presetImageUrl(p) {
+  const key = JSON.stringify(p.icon);
+  if (imageUrlCache.has(key)) return imageUrlCache.get(key);
+  try {
+    const blob = await presetImagePng(p);
+    const url = await window.api.uploadImage(new Uint8Array(await blob.arrayBuffer()));
+    if (url) imageUrlCache.set(key, url);
+    return url;
+  } catch { return ''; }
+}
+async function presetImagePng(p) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  if (p.icon && p.icon.image) {
+    const img = new Image();
+    img.src = p.icon.image;
+    await img.decode();
+    ctx.drawImage(img, 0, 0, 256, 256);
+  } else {
+    ctx.fillStyle = (p.icon && p.icon.bg) || '#e5484d';
+    ctx.fillRect(0, 0, 256, 256);
+    await document.fonts.load('150px "Material Symbols Outlined"');
+    ctx.fillStyle = '#fff';
+    ctx.font = '150px "Material Symbols Outlined"';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((p.icon && p.icon.symbol) || 'sports_esports', 128, 132);
+  }
+  return new Promise((r) => c.toBlob(r, 'image/png'));
+}
+let appIconPromise = null;
+function appIconUrl() {
+  if (!appIconPromise) {
+    appIconPromise = fetch('assets/icon.png').then((r) => r.arrayBuffer())
+      .then((b) => window.api.uploadImage(new Uint8Array(b)))
+      .then((url) => { if (!url) appIconPromise = null; return url; })
+      .catch(() => { appIconPromise = null; return ''; });
+  }
+  return appIconPromise;
+}
+
+async function refreshImagesStatus(st) {
+  st = st || await window.api.imagesStatus();
+  imagesConnected = st.connected;
+  $('imagesStatus').textContent = st.connected
+    ? `Conectado a ${st.host}. La imagen del preajuste sale en Discord.`
+    : 'Sin conectar: Discord muestra el ícono de OpenCapture.';
+  $('imagesImport').classList.toggle('hidden', st.connected);
+  $('imagesDisconnect').classList.toggle('hidden', !st.connected);
 }
 function setPresetLabel(label) {
   if (settings.presetLabel === label) return;
@@ -460,7 +525,7 @@ function wake() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     const overBar = $('bar').matches(':hover');
-    const open = !panel.classList.contains('hidden') || !help.classList.contains('hidden');
+    const open = !panel.classList.contains('hidden') || !help.classList.contains('hidden') || !gallery.classList.contains('hidden');
     if (!overBar && !open && $('empty').classList.contains('hidden')) document.body.classList.add('idle');
   }, 2500);
 }
@@ -527,14 +592,38 @@ const SLIDERS = {
   ],
 };
 
-const BUILTIN_PRESETS = {
-  'Original': {},
-  'Menos luz': { highlights: -20, midtones: -30 },
-  'Colores vivos': { vibrance: 35, contrast: 10 },
-};
-let userPresets = {};
-try { userPresets = JSON.parse(localStorage.getItem('sv-color-presets') || '{}'); } catch {}
-const savePresets = () => localStorage.setItem('sv-color-presets', JSON.stringify(userPresets));
+// Preajustes del usuario: nombre, ajustes de color e ícono (imagen propia o símbolo con color).
+// Se comparten entre todas las ventanas.
+const PRESET_KEY = 'sv-color-presets';
+const SYMBOLS = [
+  'sports_esports', 'videogame_asset', 'stadia_controller', 'swords', 'star', 'favorite',
+  'bolt', 'local_fire_department', 'rocket_launch', 'pets', 'castle', 'landscape',
+  'nightlight', 'light_mode', 'palette', 'music_note', 'movie', 'tv',
+];
+const SWATCHES = ['#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#6e56cf', '#d6409f', '#3a3a40'];
+const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+let presets = [];
+function loadPresets() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]');
+    // La 0.4 guardaba { nombre: ajustes }: se convierten a la lista nueva con un ícono por defecto.
+    presets = Array.isArray(raw) ? raw : Object.entries(raw).map(([name, color], i) => ({
+      id: newId() + i, name, color, icon: { symbol: SYMBOLS[0], bg: SWATCHES[i % SWATCHES.length] },
+    }));
+  } catch { presets = []; }
+}
+function savePresets() {
+  try {
+    localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+    return true;
+  } catch {
+    toast('No se pudo guardar: la imagen es demasiado grande', 'error', true);
+    return false;
+  }
+}
+const findPreset = (id) => presets.find((p) => p.id === id);
+loadPresets();
 
 const sliderInputs = {};
 for (const [container, list] of Object.entries(SLIDERS)) {
@@ -554,20 +643,12 @@ for (const [container, list] of Object.entries(SLIDERS)) {
       $('presetSelect').value = '';
       applyColor();
     };
-    input.onchange = () => { persist(); setPresetLabel(customLabel()); };
-    input.ondblclick = () => { settings.color[s.key] = 0; $('presetSelect').value = ''; applyColor(); persist(); setPresetLabel(customLabel()); };
+    input.onchange = () => { leavePreset(); persist(); };
+    input.ondblclick = () => { settings.color[s.key] = 0; applyColor(); leavePreset(); persist(); };
   }
 }
 
 const customLabel = () => (Object.keys(COLOR_NEUTRAL).every((k) => !settings.color[k]) ? 'Original' : 'Ajuste personalizado');
-
-function fillPresets(selected = '') {
-  const items = [['', 'Elegir preajuste']];
-  for (const name of Object.keys(BUILTIN_PRESETS)) items.push(['b:' + name, name]);
-  for (const name of Object.keys(userPresets).sort()) items.push(['u:' + name, name + ' (tuyo)']);
-  fillSelect($('presetSelect'), items, selected);
-  $('presetDelete').disabled = !selected.startsWith('u:');
-}
 
 function applyColor() {
   const c = settings.color;
@@ -579,53 +660,317 @@ function applyColor() {
   colorView.set(c);
 }
 
+// Se movió un control: ya no es el preajuste elegido.
+function leavePreset() {
+  settings.presetId = '';
+  $('presetSelect').value = '';
+  $('presetDelete').disabled = true;
+  setPresetLabel(customLabel());
+}
+
+function fillPresets(selected = settings.presetId || '') {
+  const items = [['', presets.length ? 'Elegir preajuste' : 'Todavía no tienes preajustes']];
+  for (const p of presets) items.push([p.id, p.name]);
+  fillSelect($('presetSelect'), items, findPreset(selected) ? selected : '');
+  $('presetDelete').disabled = !findPreset(selected);
+}
+
+function applyPreset(p) {
+  settings.color = { ...COLOR_NEUTRAL, ...p.color };
+  settings.presetId = p.id;
+  persist();
+  applyColor();
+  fillPresets(p.id);
+  setPresetLabel(p.name);
+}
+
 $('colorRange').onchange = (e) => {
   settings.color.range = Number(e.target.value);
   e.target.blur();
-  persist();
   applyColor();
-  $('presetSelect').value = '';
-  setPresetLabel(customLabel());
+  leavePreset();
+  persist();
 };
 $('presetSelect').onchange = (e) => {
-  const v = e.target.value;
   e.target.blur();
-  $('presetDelete').disabled = !v.startsWith('u:');
-  if (!v) return;
-  const preset = v.startsWith('b:') ? BUILTIN_PRESETS[v.slice(2)] : userPresets[v.slice(2)];
-  settings.color = { ...COLOR_NEUTRAL, ...preset };
-  persist();
-  applyColor();
-  setPresetLabel(v.slice(2));
+  const p = findPreset(e.target.value);
+  if (p) applyPreset(p);
+  else $('presetDelete').disabled = true;
 };
+// Guardar desde Ajustes: con el mismo nombre se actualiza el preajuste (conserva su ícono).
 $('presetSave').onclick = () => {
   const name = $('presetName').value.trim();
   if (!name) { $('presetName').focus(); return toast('Escribe un nombre para el preajuste', 'edit'); }
-  if (BUILTIN_PRESETS[name]) return toast('Ese nombre ya lo usa un preajuste incluido', 'error', true);
-  userPresets[name] = { ...settings.color };
-  savePresets();
+  let p = presets.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (p) p.color = { ...settings.color };
+  else {
+    p = { id: newId(), name, color: { ...settings.color }, icon: { symbol: SYMBOLS[presets.length % SYMBOLS.length], bg: SWATCHES[presets.length % SWATCHES.length] } };
+    presets.push(p);
+  }
+  if (!savePresets()) return;
   $('presetName').value = '';
   $('presetName').blur();
-  fillPresets('u:' + name);
-  setPresetLabel(name);
-  toast(`Preajuste "${name}" guardado`, 'save');
+  applyPreset(p);
+  toast(`Preajuste "${p.name}" guardado`, 'save');
 };
 $('presetName').onkeydown = (e) => { if (e.key === 'Enter') $('presetSave').click(); };
 $('presetDelete').onclick = () => {
-  const v = $('presetSelect').value;
-  if (!v.startsWith('u:')) return;
-  delete userPresets[v.slice(2)];
-  savePresets();
-  fillPresets();
-  toast('Preajuste borrado', 'delete');
+  const p = findPreset($('presetSelect').value);
+  if (p) confirmClick($('presetDelete'), () => deletePreset(p));
 };
 $('imageReset').onclick = () => {
   settings.color = { ...COLOR_NEUTRAL };
+  settings.presetId = '';
   persist();
   fillPresets();
   applyColor();
   setPresetLabel('Original');
 };
+
+function deletePreset(p) {
+  presets = presets.filter((x) => x !== p);
+  savePresets();
+  if (settings.presetId === p.id) { settings.presetId = ''; persist(); setPresetLabel(customLabel()); }
+  fillPresets();
+  renderGallery();
+  toast(`Preajuste "${p.name}" borrado`, 'delete');
+}
+
+// Botones de borrar: el primer clic pide confirmación y el segundo borra.
+function confirmClick(btn, action) {
+  if (btn.dataset.armed) {
+    delete btn.dataset.armed;
+    btn.classList.remove('armed');
+    return action();
+  }
+  btn.dataset.armed = '1';
+  btn.classList.add('armed');
+  if (btn.dataset.label === undefined) btn.dataset.label = btn.title;
+  btn.title = 'Clic otra vez para borrar';
+  toast('Clic otra vez para borrar', 'delete');
+  setTimeout(() => { delete btn.dataset.armed; btn.classList.remove('armed'); btn.title = btn.dataset.label; }, 3000);
+}
+
+// ---------- Galería de preajustes ----------
+
+const gallery = $('gallery');
+let galleryIndex = 0;
+const galleryOpen = () => !gallery.classList.contains('hidden');
+
+function iconNode(icon, big) {
+  const box = document.createElement('div');
+  box.className = 'tile-art';
+  if (icon && icon.image) {
+    const img = document.createElement('img');
+    img.src = icon.image;
+    img.alt = '';
+    box.append(img);
+  } else {
+    box.style.background = (icon && icon.bg) || SWATCHES[0];
+    const sym = document.createElement('span');
+    sym.className = 'material-symbols-outlined';
+    sym.textContent = (icon && icon.symbol) || SYMBOLS[0];
+    box.append(sym);
+  }
+  if (big) box.classList.add('big');
+  return box;
+}
+
+function renderGallery() {
+  const row = $('galleryRow');
+  row.textContent = '';
+  presets.forEach((p, i) => {
+    const tile = document.createElement('button');
+    tile.className = 'tile';
+    tile.append(iconNode(p.icon));
+    if (p.id === settings.presetId) tile.classList.add('current');
+    tile.onclick = () => (galleryIndex === i ? choose(i) : selectTile(i));
+    tile.ondblclick = () => choose(i);
+    tile.oncontextmenu = (e) => { e.preventDefault(); selectTile(i); openEditor(p); };
+    row.append(tile);
+  });
+  const add = document.createElement('button');
+  add.className = 'tile add';
+  add.innerHTML = '<div class="tile-art"><span class="material-symbols-outlined">add</span></div>';
+  add.onclick = () => openEditor(null);
+  row.append(add);
+  selectTile(Math.min(galleryIndex, presets.length));
+}
+
+function selectTile(i) {
+  const tiles = $('galleryRow').children;
+  galleryIndex = Math.max(0, Math.min(i, tiles.length - 1));
+  [...tiles].forEach((t, k) => t.classList.toggle('selected', k === galleryIndex));
+  const p = presets[galleryIndex];
+  $('galleryTitle').textContent = p ? p.name : 'Nuevo preajuste';
+  $('galleryEdit').disabled = !p;
+  tiles[galleryIndex].focus({ preventScroll: true });
+  tiles[galleryIndex].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+
+function choose(i) {
+  const p = presets[i];
+  if (!p) return openEditor(null);
+  applyPreset(p);
+  closeGallery();
+  toast(p.name, 'palette');
+}
+
+function openGallery() {
+  toggle(panel, false);
+  toggle(help, false);
+  const cur = presets.findIndex((p) => p.id === settings.presetId);
+  galleryIndex = cur >= 0 ? cur : 0;
+  gallery.classList.remove('hidden');
+  document.body.classList.add('gallery-open');
+  renderGallery();
+  wake();
+}
+function closeGallery() {
+  gallery.classList.add('hidden');
+  document.body.classList.remove('gallery-open');
+  closeEditor();
+  wake();
+}
+
+function galleryKey(e) {
+  if (!$('presetEditor').classList.contains('hidden')) {
+    if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
+    return;
+  }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const actions = {
+    ArrowLeft: () => selectTile(galleryIndex - 1),
+    ArrowRight: () => selectTile(galleryIndex + 1),
+    Home: () => selectTile(0),
+    End: () => selectTile(presets.length),
+    Enter: () => choose(galleryIndex),
+    ' ': () => choose(galleryIndex),
+    e: () => presets[galleryIndex] && openEditor(presets[galleryIndex]),
+    Escape: closeGallery,
+    g: closeGallery,
+  };
+  if (actions[k]) { e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) actions[k](); }
+}
+
+$('galleryBtn').onclick = openGallery;
+$('galleryClose').onclick = closeGallery;
+$('galleryEdit').onclick = () => presets[galleryIndex] && openEditor(presets[galleryIndex]);
+$('openGallery').onclick = openGallery;
+
+// ---------- Editor de nombre e ícono ----------
+
+let editing = null; // preajuste que se edita (null = nuevo)
+let draftIcon = null;
+
+function openEditor(p) {
+  editing = p;
+  draftIcon = p ? { ...p.icon } : { symbol: SYMBOLS[presets.length % SYMBOLS.length], bg: SWATCHES[presets.length % SWATCHES.length] };
+  $('editorTitle').textContent = p ? 'Editar preajuste' : 'Nuevo preajuste';
+  $('editorHint').textContent = p
+    ? 'Para cambiar los colores de este preajuste, ajústalos en Ajustes y usa "Guardar colores actuales".'
+    : 'Se guarda con el color y la luz que tienes ahora.';
+  $('editorName').value = p ? p.name : '';
+  $('editorDelete').classList.toggle('hidden', !p);
+  $('editorUpdate').classList.toggle('hidden', !p);
+  $('presetEditor').classList.remove('hidden');
+  renderEditorIcon();
+  setTimeout(() => $('editorName').focus(), 0);
+}
+function closeEditor() {
+  $('presetEditor').classList.add('hidden');
+  editing = null;
+  if (galleryOpen()) selectTile(galleryIndex);
+}
+
+function renderEditorIcon() {
+  $('editorPreview').replaceChildren(iconNode(draftIcon, true));
+  const sym = $('editorSymbols');
+  sym.textContent = '';
+  for (const name of SYMBOLS) {
+    const b = document.createElement('button');
+    b.className = 'sym-btn' + (!draftIcon.image && draftIcon.symbol === name ? ' on' : '');
+    b.innerHTML = `<span class="material-symbols-outlined">${name}</span>`;
+    b.onclick = () => { draftIcon = { symbol: name, bg: draftIcon.bg || SWATCHES[0] }; renderEditorIcon(); };
+    sym.append(b);
+  }
+  const sw = $('editorSwatches');
+  sw.textContent = '';
+  for (const c of SWATCHES) {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (!draftIcon.image && draftIcon.bg === c ? ' on' : '');
+    b.style.background = c;
+    b.title = c;
+    b.onclick = () => { draftIcon = { symbol: draftIcon.symbol || SYMBOLS[0], bg: c }; renderEditorIcon(); };
+    sw.append(b);
+  }
+  $('editorClearImage').classList.toggle('hidden', !draftIcon.image);
+}
+
+// Imagen propia: se recorta cuadrada al centro y se reduce a 256 px.
+$('editorImage').onclick = () => $('editorFile').click();
+$('editorFile').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const bmp = await createImageBitmap(file);
+    const side = Math.min(bmp.width, bmp.height);
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
+    bmp.close();
+    draftIcon = { ...draftIcon, image: c.toDataURL('image/webp', 0.9) };
+    renderEditorIcon();
+  } catch {
+    toast('No se pudo abrir esa imagen', 'error', true);
+  }
+};
+$('editorClearImage').onclick = () => { delete draftIcon.image; renderEditorIcon(); };
+
+$('editorSave').onclick = () => {
+  const name = $('editorName').value.trim();
+  if (!name) { $('editorName').focus(); return toast('Escribe un nombre', 'edit'); }
+  const clash = presets.find((x) => x !== editing && x.name.toLowerCase() === name.toLowerCase());
+  if (clash) return toast('Ya tienes un preajuste con ese nombre', 'error', true);
+  let p = editing;
+  if (p) {
+    p.name = name;
+    p.icon = draftIcon;
+  } else {
+    p = { id: newId(), name, color: { ...settings.color }, icon: draftIcon };
+    presets.push(p);
+  }
+  if (!savePresets()) return;
+  if (settings.presetId === p.id || !editing) applyPreset(p);
+  reportPresence();
+  fillPresets();
+  galleryIndex = presets.indexOf(p);
+  closeEditor();
+  if (galleryOpen()) renderGallery();
+  toast(`Preajuste "${p.name}" guardado`, 'save');
+};
+$('editorUpdate').onclick = () => {
+  if (!editing) return;
+  editing.color = { ...settings.color };
+  if (savePresets()) toast('Se guardaron los colores actuales en este preajuste', 'save');
+};
+$('editorDelete').onclick = () => {
+  const p = editing;
+  if (p) confirmClick($('editorDelete'), () => { closeEditor(); deletePreset(p); });
+};
+$('editorCancel').onclick = closeEditor;
+$('editorName').onkeydown = (e) => { if (e.key === 'Enter') $('editorSave').click(); };
+
+// Si otra ventana cambia los preajustes, se recargan aquí.
+window.addEventListener('storage', (e) => {
+  if (e.key !== PRESET_KEY) return;
+  loadPresets();
+  fillPresets();
+  if (galleryOpen()) renderGallery();
+});
 
 // Comparar: mientras se mantiene, se ve la señal original.
 function setCompare(on) {
@@ -642,16 +987,42 @@ if (!colorView.supported) {
   $('colorControls').classList.add('hidden');
   $('colorUnsupported').classList.remove('hidden');
 }
-// Al abrir, se vuelve a marcar el preajuste que estaba elegido.
+// Al abrir, se vuelve a marcar el preajuste que estaba elegido (también si venía de la 0.4, por nombre).
 {
-  const name = settings.presetLabel;
-  const same = (p) => Object.keys(COLOR_NEUTRAL).every((k) => (p[k] || 0) === (settings.color[k] || 0));
-  let sel = '';
-  if (userPresets[name] && same(userPresets[name])) sel = 'u:' + name;
-  else if (BUILTIN_PRESETS[name] && same(BUILTIN_PRESETS[name])) sel = 'b:' + name;
-  fillPresets(sel);
+  const same = (p) => Object.keys(COLOR_NEUTRAL).every((k) => (p.color[k] || 0) === (settings.color[k] || 0));
+  let p = findPreset(settings.presetId);
+  if (!p) p = presets.find((x) => x.name === settings.presetLabel && same(x));
+  settings.presetId = p ? p.id : '';
+  if (!p && !['Original', 'Ajuste personalizado'].includes(settings.presetLabel)) settings.presetLabel = customLabel();
+  fillPresets();
 }
 applyColor();
+
+$('imagesImport').onclick = async () => {
+  const st = await window.api.imagesImport();
+  if (st.error) toast(st.error, 'error', true);
+  else if (st.connected && !st.canceled) toast('Conexión de imágenes guardada. Ya puedes borrar el archivo.', 'check');
+  await refreshImagesStatus(st);
+  reportPresence();
+};
+$('imagesDisconnect').onclick = () => confirmClick($('imagesDisconnect'), async () => {
+  await refreshImagesStatus(await window.api.imagesDisconnect());
+  imageUrlCache.clear();
+  appIconPromise = null;
+  reportPresence();
+});
+refreshImagesStatus().then(reportPresence);
+
+// Tutorial para montar el almacenamiento de imágenes.
+const tutorial = $('tutorial');
+$('imagesTutorial').onclick = () => toggle(tutorial, true);
+$('tutorialClose').onclick = () => toggle(tutorial, false);
+tutorial.onclick = (e) => { if (e.target === tutorial) toggle(tutorial, false); };
+$('tutorialCopy').onclick = async () => {
+  await navigator.clipboard.writeText($('tutorialPrompt').textContent);
+  toast('Texto copiado. Pégalo en tu asistente.', 'content_copy');
+};
+$('tutorialGuide').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenCapture/blob/main/tools/discord-images-worker/LEEME.md');
 
 $('discord').checked = settings.discord;
 $('discord').onchange = (e) => { e.target.blur(); settings.discord = e.target.checked; persist(); reportPresence(); };
@@ -659,9 +1030,13 @@ $('discord').onchange = (e) => { e.target.blur(); settings.discord = e.target.ch
 window.addEventListener('keydown', (e) => {
   // Mientras se escribe un nombre de preajuste no se activan los atajos.
   if (e.target.tagName === 'INPUT' && e.target.type === 'text') {
-    if (e.key === 'Escape') e.target.blur();
+    if (e.key === 'Escape') {
+      if (!$('presetEditor').classList.contains('hidden')) closeEditor();
+      else e.target.blur();
+    }
     return;
   }
+  if (galleryOpen()) return galleryKey(e);
   if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.altKey && !e.metaKey) {
     e.preventDefault();
     if (!e.repeat) setCompare(true);
@@ -680,7 +1055,8 @@ window.addEventListener('keydown', (e) => {
     f: () => window.api.toggleFullscreen(),
     F11: () => window.api.toggleFullscreen(),
     Escape: () => {
-      if (!help.classList.contains('hidden')) toggle(help, false);
+      if (!tutorial.classList.contains('hidden')) toggle(tutorial, false);
+      else if (!help.classList.contains('hidden')) toggle(help, false);
       else if (!panel.classList.contains('hidden')) toggle(panel, false);
       else window.api.setFullscreen(false);
     },
@@ -694,6 +1070,7 @@ window.addEventListener('keydown', (e) => {
     r: toggleRecording,
     b: toggleBuffer,
     o: () => window.api.openFolder(),
+    g: openGallery,
     a: () => toggle(panel),
     h: () => toggle(help),
     '?': () => toggle(help),
@@ -780,7 +1157,32 @@ async function selftest() {
   } catch (err) {
     result.error = String(err && err.stack || err);
   }
-  toggle(panel, true);
+  if (['gallery', 'editor', 'tutorial'].includes(appInfo.selftest)) {
+    // Galería con dos preajustes de muestra (uno con ícono y otro con imagen generada).
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 256, 256);
+    grad.addColorStop(0, '#2b6cff'); grad.addColorStop(1, '#00c2a8');
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    presets = [
+      { id: 'a', name: 'Nintendo Switch', color: { midtones: -30 }, icon: { symbol: 'sports_esports', bg: '#e5484d' } },
+      { id: 'b', name: 'Zelda de noche', color: { vibrance: 30 }, icon: { image: c.toDataURL('image/webp', 0.9) } },
+      { id: 'c', name: 'Retro', color: { contrast: 20 }, icon: { symbol: 'videogame_asset', bg: '#6e56cf' } },
+    ];
+    savePresets();
+    settings.presetId = 'a';
+    openGallery();
+    selectTile(1);
+    if (appInfo.selftest === 'editor') openEditor(presets[0]);
+    if (appInfo.selftest === 'tutorial') { closeGallery(); toggle(tutorial, true); }
+    result.galleryTiles = $('galleryRow').children.length;
+    // Imagen que se mandaría a Discord para un preajuste con ícono de la lista.
+    const png = await presetImagePng(presets[0]);
+    result.discordPng = await window.api.saveFile(FOLDERS.shots, 'discord-preajuste.png', new Uint8Array(await png.arrayBuffer()));
+  } else {
+    toggle(panel, true);
+  }
   if (appInfo.selftest === 'fake') $('colorRange').closest('section').scrollIntoView();
   wake();
   await wait(1200);
@@ -791,6 +1193,7 @@ async function selftest() {
   appInfo = await window.api.info();
   $('rootPath').textContent = appInfo.outputRoot;
   applyVolume();
+  if (!appInfo.selftest) openGallery();
   wake();
   await queue(restart);
   if (appInfo.selftest) selftest();

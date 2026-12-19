@@ -35,6 +35,7 @@
     <button id="clipBtn" class="icon-btn" title="Guardar clip del búfer (C o F9)"><span class="material-symbols-outlined">replay_30</span></button>
     <button id="recBtn" class="icon-btn" title="Grabar / detener (R)"><span class="material-symbols-outlined">radio_button_checked</span></button>
     <div class="sep"></div>
+    <button id="galleryBtn" class="icon-btn" title="Galería de preajustes (G)"><span class="material-symbols-outlined">grid_view</span></button>
     <button id="folderBtn" class="icon-btn" title="Abrir carpeta de archivos (O)"><span class="material-symbols-outlined">folder_open</span></button>
     <button id="newWinBtn" class="icon-btn" title="Nueva ventana para otra capturadora (Ctrl+N)"><span class="material-symbols-outlined">add_box</span></button>
     <button id="helpBtn" class="icon-btn" title="Atajos de teclado (H)"><span class="material-symbols-outlined">keyboard</span></button>
@@ -87,6 +88,7 @@
             <option value="1">Limitado a completo (si se ve deslavada o gris)</option>
           </select>
         </label>
+        <button id="openGallery" class="text-btn"><span class="material-symbols-outlined">grid_view</span> Galería de preajustes</button>
         <div class="preset-row">
           <select id="presetSelect" aria-label="Preajuste"></select>
           <button id="presetDelete" class="icon-btn small" title="Borrar este preajuste"><span class="material-symbols-outlined">delete</span></button>
@@ -140,8 +142,100 @@
       <label class="check"><input id="discord" type="checkbox"> Mostrar "Jugando a OpenCapture" con el preajuste</label>
       <p class="hint">Se ve "OpenCapture" y debajo el preajuste. Si mueves un control después de elegir el preajuste, dice "Ajuste personalizado".</p>
       <p id="discordHint" class="hint hidden">Falta el ID de aplicación de Discord en esta versión.</p>
+      <h4>Imagen del preajuste en Discord</h4>
+      <p id="imagesStatus" class="hint"></p>
+      <button id="imagesImport" class="text-btn"><span class="material-symbols-outlined">add_link</span> Importar conexión</button>
+      <button id="imagesDisconnect" class="text-btn hidden"><span class="material-symbols-outlined">link_off</span> Desconectar</button>
+      <button id="imagesTutorial" class="text-btn"><span class="material-symbols-outlined">school</span> Tutorial</button>
+      <p class="hint" style="margin-top:8px">Discord solo muestra imágenes que estén en internet. Se conecta con tu propio almacenamiento, por ejemplo en Cloudflare.</p>
     </section>
   </aside>
+
+  <div id="tutorial" class="modal hidden">
+    <div class="modal-card tutorial">
+      <header>
+        <h2>Imagen del preajuste en Discord</h2>
+        <button id="tutorialClose" class="icon-btn small" title="Cerrar (Esc)"><span class="material-symbols-outlined">close</span></button>
+      </header>
+      <p class="hint">Discord solo muestra imágenes que estén en internet. OpenCapture las sube a un almacenamiento tuyo (gratis en Cloudflare) y le pasa el enlace a Discord. Solo hay que montarlo una vez.</p>
+
+      <h4>Con Claude Code u otro asistente</h4>
+      <p class="hint">Si usas un asistente que pueda ejecutar comandos en tu PC, copia este texto y pégaselo:</p>
+      <pre id="tutorialPrompt" class="prompt">Quiero que OpenCapture muestre en Discord la imagen de mis preajustes. Monta en MI cuenta de Cloudflare el almacenamiento de imágenes de https://github.com/SharkyCodeAndMore/OpenCapture/tree/main/tools/discord-images-worker siguiendo su LEEME.md (opción 2, a mano):
+
+1. Descarga esa carpeta (o el repositorio) en una carpeta temporal.
+2. Antes de crear nada, revisa con qué cuenta de Cloudflare estás conectado (npx wrangler whoami) y confírmame que es la mía.
+3. Crea el bucket R2 "opencapture-imagenes" y publica el Worker con npx wrangler deploy.
+4. Ejecuta node crear-clave.js con la dirección que dio deploy, y guarda la huella que muestra en el secreto TOKEN_HASH (npx wrangler secret put TOKEN_HASH).
+5. No me muestres la clave. Al terminar, dime dónde quedó el archivo "OpenCapture imagenes Discord.json".
+
+Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</pre>
+      <button id="tutorialCopy" class="text-btn"><span class="material-symbols-outlined">content_copy</span> Copiar texto</button>
+
+      <h4>A mano</h4>
+      <ol class="steps">
+        <li>Crea una cuenta gratis de Cloudflare y activa <b>R2</b> en su panel. Instala <b>Node.js</b>.</li>
+        <li>Descarga el repositorio de OpenCapture y abre una terminal en <code>tools/discord-images-worker</code>.</li>
+        <li>Ejecuta <code>npx wrangler login</code>, <code>npx wrangler r2 bucket create opencapture-imagenes</code> y <code>npx wrangler deploy</code>.</li>
+        <li>Ejecuta <code>node crear-clave.js</code> con la dirección que te dio deploy, y luego <code>npx wrangler secret put TOKEN_HASH</code> pegando la huella que mostró.</li>
+      </ol>
+      <button id="tutorialGuide" class="text-btn"><span class="material-symbols-outlined">open_in_new</span> Ver la guía completa en GitHub</button>
+
+      <h4>Al final</h4>
+      <p class="hint">Aquí en Ajustes > Discord da clic en <b>Importar conexión</b> y elige <b>Documentos\OpenCapture imagenes Discord.json</b>. Cuando diga "Conectado", borra ese archivo.</p>
+    </div>
+  </div>
+
+  <div id="gallery" class="gallery hidden">
+    <header class="gallery-head">
+      <span class="gallery-brand"><span class="material-symbols-outlined">palette</span> Preajustes</span>
+      <div class="gallery-actions">
+        <button id="galleryEdit" class="text-btn"><span class="material-symbols-outlined">edit</span> Editar</button>
+        <button id="galleryClose" class="icon-btn small" title="Cerrar (Esc)"><span class="material-symbols-outlined">close</span></button>
+      </div>
+    </header>
+    <div id="galleryTitle" class="gallery-title"></div>
+    <div id="galleryRow" class="gallery-row"></div>
+    <footer class="gallery-foot">
+      <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> Elegir</span>
+      <span><kbd>Enter</kbd> Usar</span>
+      <span><kbd>E</kbd> Editar</span>
+      <span><kbd>Esc</kbd> Seguir sin cambiar</span>
+    </footer>
+
+    <div id="presetEditor" class="modal hidden">
+      <div class="modal-card editor">
+        <header>
+          <h2 id="editorTitle">Nuevo preajuste</h2>
+          <button id="editorCancel" class="icon-btn small" title="Cancelar (Esc)"><span class="material-symbols-outlined">close</span></button>
+        </header>
+        <div class="editor-top">
+          <div id="editorPreview" class="editor-preview"></div>
+          <div class="editor-fields">
+            <label>Nombre
+              <input id="editorName" type="text" maxlength="40" placeholder="Por ejemplo: Switch, Zelda, Noche">
+            </label>
+            <div class="btn-row">
+              <button id="editorImage" class="text-btn"><span class="material-symbols-outlined">image</span> Usar imagen</button>
+              <button id="editorClearImage" class="text-btn hidden"><span class="material-symbols-outlined">close</span> Quitar imagen</button>
+            </div>
+            <input id="editorFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+          </div>
+        </div>
+        <h4>O elige un ícono</h4>
+        <div id="editorSymbols" class="sym-grid"></div>
+        <h4>Color de fondo</h4>
+        <div id="editorSwatches" class="swatches"></div>
+        <p id="editorHint" class="hint" style="margin-top:12px"></p>
+        <div class="editor-buttons">
+          <button id="editorDelete" class="text-btn danger"><span class="material-symbols-outlined">delete</span> Borrar</button>
+          <button id="editorUpdate" class="text-btn"><span class="material-symbols-outlined">palette</span> Guardar colores actuales</button>
+          <div class="spacer"></div>
+          <button id="editorSave" class="primary-btn"><span class="material-symbols-outlined">check</span> Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="help" class="modal hidden">
     <div class="modal-card">
@@ -162,6 +256,7 @@
         <dt><kbd>A</kbd></dt><dd>Ajustes</dd>
         <dt><kbd>Ctrl</kbd> <kbd>N</kbd></dt><dd>Nueva ventana para otra capturadora</dd>
         <dt><kbd>V</kbd> (mantener)</dt><dd>Ver la imagen original, sin corrección de color</dd>
+        <dt><kbd>G</kbd></dt><dd>Galería de preajustes (flechas, Enter para usar, E para editar)</dd>
         <dt><kbd>H</kbd></dt><dd>Esta ayuda</dd>
       </dl>
     </div>

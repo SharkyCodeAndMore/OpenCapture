@@ -1,0 +1,7 @@
+name = "opencapture-imagenes"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "opencapture-imagenes"

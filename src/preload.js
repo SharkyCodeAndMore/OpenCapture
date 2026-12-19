@@ -3,6 +3,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('app:info'),
   setPresence: (p) => ipcRenderer.invoke('presence:update', p),
+  imagesStatus: () => ipcRenderer.invoke('images:status'),
+  imagesImport: () => ipcRenderer.invoke('images:import'),
+  imagesDisconnect: () => ipcRenderer.invoke('images:disconnect'),
+  uploadImage: (bytes) => ipcRenderer.invoke('images:upload', bytes),
+  openLink: (url) => ipcRenderer.invoke('link:open', url),
   newWindow: () => ipcRenderer.invoke('window:new'),
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
   setFullscreen: (v) => ipcRenderer.invoke('window:set-fullscreen', v),

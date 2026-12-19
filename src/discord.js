@@ -103,6 +103,12 @@ class DiscordPresence {
       details: a.details,
       state: a.state || undefined,
       timestamps: { start: a.start },
+      // Imagen del preajuste (enlace público) con el ícono de OpenCapture en la esquina.
+      assets: a.image ? {
+        large_image: a.image,
+        large_text: a.details,
+        ...(a.smallImage ? { small_image: a.smallImage, small_text: 'OpenCapture' } : {}),
+      } : undefined,
       instance: false,
     } : null;
     const key = JSON.stringify(activity);
