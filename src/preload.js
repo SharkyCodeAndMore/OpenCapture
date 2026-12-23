@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('app:info'),
+  setLang: (lang) => ipcRenderer.send('app:lang', lang),
+  reloadAll: () => ipcRenderer.invoke('app:reload-all'),
   setPresence: (p) => ipcRenderer.invoke('presence:update', p),
   imagesStatus: () => ipcRenderer.invoke('images:status'),
   imagesImport: () => ipcRenderer.invoke('images:import'),
@@ -12,6 +14,8 @@ contextBridge.exposeInMainWorld('api', {
   updateCheck: () => ipcRenderer.invoke('update:check'),
   updateInstall: () => ipcRenderer.invoke('update:install'),
   onUpdate: (cb) => ipcRenderer.on('update-status', (e, s) => cb(s)),
+  onUpdateBlocked: (cb) => ipcRenderer.on('update-blocked', () => cb()),
+  justUpdated: () => ipcRenderer.invoke('update:just-updated'),
   exportPresets: (json) => ipcRenderer.invoke('presets:export', json),
   importPresets: () => ipcRenderer.invoke('presets:import'),
   openClipsStatus: () => ipcRenderer.invoke('openclips:status'),

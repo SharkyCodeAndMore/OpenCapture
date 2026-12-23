@@ -1,7 +1,7 @@
 {
   "name": "opencapture",
   "productName": "OpenCapture",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "Visor de consolas por capturadora de video",
   "author": "Sharky",
   "license": "MIT",

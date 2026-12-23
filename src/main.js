@@ -1,10 +1,12 @@
-const { app, BrowserWindow, ipcMain, shell, session, powerSaveBlocker, dialog, safeStorage, net } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, powerSaveBlocker, dialog, safeStorage, net, Notification } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
 const { Worker } = require('worker_threads');
 const { DiscordPresence } = require('./discord');
+const I18N = require('./i18n');
+const t = I18N.t;
 
 const APP_NAME = 'OpenCapture';
 const OLD_NAME = 'Switch Viewer';
@@ -15,7 +17,7 @@ const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-if (['fake', 'gallery', 'editor', 'tutorial', 'disconnect', 'crash'].includes(SELFTEST)) {
+if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'disconnect', 'crash'].includes(SELFTEST)) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream');
   app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 }
@@ -120,7 +122,9 @@ function createWindow() {
   windows.set(id, { win, slot, deviceId: null, hwnd });
 
   win.setMenu(null);
-  win.loadFile(path.join(__dirname, 'index.html'), { query: { slot: String(slot) } });
+  const query = { slot: String(slot) };
+  if (SELFTEST && process.env.SV_LANG) query.lang = process.env.SV_LANG; // pruebas en otro idioma
+  win.loadFile(path.join(__dirname, 'index.html'), { query });
   win.once('ready-to-show', () => win.show());
   // Nunca dejar una ventana invisible ocupando la capturadora.
   setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); }, 3000);
@@ -224,11 +228,11 @@ function updatePresence() {
   if (!list.length) return discord.set(null);
   const live = list.filter((w) => w.presence.live);
   const main = (live[0] || list[0]).presence;
-  let details = main.label;
+  let details = t(main.label); // "Original" y "Ajuste personalizado" se traducen; los nombres de preajuste no
   let image = main.image;
-  if (live.length > 1) { details = `${live.length} consolas`; image = ''; }
+  if (live.length > 1) { details = t('{n} consolas', { n: live.length }); image = ''; }
   discord.set({
-    details, state: live.length ? undefined : 'Sin señal', start: presenceStart,
+    details, state: live.length ? undefined : t('Sin señal'), start: presenceStart,
     image, smallImage: image ? main.smallImage : '',
   });
 }
@@ -279,15 +283,15 @@ ipcMain.handle('images:status', () => imagesStatus());
 ipcMain.handle('images:import', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const pick = await dialog.showOpenDialog(win, {
-    title: 'Importar conexión de imágenes',
-    filters: [{ name: 'Conexión de OpenCapture', extensions: ['json'] }],
+    title: t('Importar conexión de imágenes'),
+    filters: [{ name: t('Conexión de OpenCapture'), extensions: ['json'] }],
     properties: ['openFile'],
   });
   if (pick.canceled || !pick.filePaths[0]) return { ...imagesStatus(), canceled: true };
   let data;
-  try { data = JSON.parse(fs.readFileSync(pick.filePaths[0], 'utf8')); } catch { return { ...imagesStatus(), error: 'El archivo no es válido' }; }
+  try { data = JSON.parse(fs.readFileSync(pick.filePaths[0], 'utf8')); } catch { return { ...imagesStatus(), error: t('El archivo no es válido') }; }
   const url = String(data.url || '').replace(/\/+$/, '');
-  if (!/^https:\/\/\S+$/.test(url) || !data.token) return { ...imagesStatus(), error: 'Al archivo le falta la dirección o la clave' };
+  if (!/^https:\/\/\S+$/.test(url) || !data.token) return { ...imagesStatus(), error: t('Al archivo le falta la dirección o la clave') };
   const enc = safeStorage.isEncryptionAvailable();
   imagesCfg = {
     url,
@@ -332,8 +336,9 @@ ipcMain.handle('images:upload', async (e, bytes) => {
 });
 
 // ---------- Actualizaciones automáticas (GitHub Releases) ----------
-// Busca al abrir y cada 6 horas, descarga en segundo plano y se instala al cerrar la app
-// (o al dar "Reiniciar y actualizar").
+// Busca al abrir y cada 6 horas y descarga en segundo plano. Cuando está lista avisa con una
+// notificación de Windows y un aviso en la app; al darle "Actualizar ahora" la app se cierra, se
+// instala y se vuelve a abrir sola. Si no, se instala al cerrar la app.
 
 let autoUpdater = null;
 const update = { state: 'idle', version: '', percent: 0 };
@@ -354,22 +359,69 @@ function setupUpdater() {
   autoUpdater.on('update-not-available', () => setUpdate({ state: 'none' }));
   autoUpdater.on('update-available', (i) => setUpdate({ state: 'downloading', version: i.version, percent: 0 }));
   autoUpdater.on('download-progress', (p) => setUpdate({ percent: Math.round(p.percent || 0) }));
-  autoUpdater.on('update-downloaded', (i) => setUpdate({ state: 'ready', version: i.version }));
+  autoUpdater.on('update-downloaded', (i) => {
+    setUpdate({ state: 'ready', version: i.version });
+    notifyUpdate(i.version);
+  });
   autoUpdater.on('error', (err) => {
     console.error('Actualizaciones:', err && err.message);
     if (update.state !== 'ready') setUpdate({ state: 'error' });
   });
   setTimeout(checkUpdates, 8000);
   setInterval(checkUpdates, 6 * 60 * 60 * 1000);
+  // Usa la URL de una prueba local en vez de GitHub (solo si se indica al abrir).
+  if (process.env.OC_UPDATE_URL) autoUpdater.setFeedURL({ provider: 'generic', url: process.env.OC_UPDATE_URL });
 }
+
+// Notificación de Windows cuando la versión nueva ya se descargó. Al darle clic, se actualiza.
+let notifiedVersion = '';
+function notifyUpdate(version) {
+  if (notifiedVersion === version || !Notification.isSupported()) return;
+  notifiedVersion = version;
+  const n = new Notification({
+    title: t('OpenCapture {v} está lista', { v: version }),
+    body: t('Haz clic para actualizar. La app se cierra y se vuelve a abrir sola.'),
+    icon: path.join(__dirname, 'assets', 'icon.png'),
+  });
+  n.on('click', () => {
+    if (installUpdate() === 'ok') return;
+    const w = [...windows.values()][0];
+    if (w && !w.win.isDestroyed()) { if (w.win.isMinimized()) w.win.restore(); w.win.focus(); }
+    sendToWindows('update-blocked');
+  });
+  n.show();
+}
+function sendToWindows(channel, data) {
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(channel, data);
+}
+// Cierra la app, instala en silencio y la vuelve a abrir. No mientras alguna ventana grabe.
+function installUpdate() {
+  if (update.state !== 'ready' || !autoUpdater) return 'not-ready';
+  if (openFiles.size) return 'recording';
+  setImmediate(() => autoUpdater.quitAndInstall(true, true));
+  return 'ok';
+}
+
+// Al abrir una versión distinta a la de la última vez, se avisa que se actualizó.
+function checkJustUpdated() {
+  const file = path.join(app.getPath('userData'), 'ultima-version.txt');
+  let last = '';
+  try { last = fs.readFileSync(file, 'utf8').trim(); } catch {}
+  const now = app.getVersion();
+  try { fs.writeFileSync(file, now); } catch {}
+  return last && last !== now ? { from: last, to: now } : null;
+}
+const justUpdated = SELFTEST && SELFTEST !== 'updated' ? null : checkJustUpdated();
 
 ipcMain.handle('update:status', () => update);
 ipcMain.handle('update:check', () => { checkUpdates(); return update; });
-ipcMain.handle('update:install', () => {
-  if (update.state !== 'ready') return 'not-ready';
-  if (windows.size > 1) return 'multi';
-  setImmediate(() => autoUpdater.quitAndInstall(true, true));
-  return 'ok';
+ipcMain.handle('update:install', () => installUpdate());
+// Solo la primera ventana muestra el aviso de "se actualizó", una vez.
+let justUpdatedShown = false;
+ipcMain.handle('update:just-updated', () => {
+  if (!justUpdated || justUpdatedShown) return null;
+  justUpdatedShown = true;
+  return justUpdated;
 });
 
 // ---------- Respaldo de preajustes ----------
@@ -377,9 +429,9 @@ ipcMain.handle('update:install', () => {
 ipcMain.handle('presets:export', async (e, json) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const pick = await dialog.showSaveDialog(win, {
-    title: 'Exportar preajustes',
-    defaultPath: path.join(app.getPath('documents'), 'Preajustes de OpenCapture.json'),
-    filters: [{ name: 'Preajustes de OpenCapture', extensions: ['json'] }],
+    title: t('Exportar preajustes'),
+    defaultPath: path.join(app.getPath('documents'), t('Preajustes de OpenCapture') + '.json'),
+    filters: [{ name: t('Preajustes de OpenCapture'), extensions: ['json'] }],
   });
   if (pick.canceled || !pick.filePath) return '';
   fs.writeFileSync(pick.filePath, String(json));
@@ -389,13 +441,13 @@ ipcMain.handle('presets:export', async (e, json) => {
 ipcMain.handle('presets:import', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const pick = await dialog.showOpenDialog(win, {
-    title: 'Importar preajustes',
-    filters: [{ name: 'Preajustes de OpenCapture', extensions: ['json'] }],
+    title: t('Importar preajustes'),
+    filters: [{ name: t('Preajustes de OpenCapture'), extensions: ['json'] }],
     properties: ['openFile'],
   });
   if (pick.canceled || !pick.filePaths[0]) return null;
   const file = pick.filePaths[0];
-  if (fs.statSync(file).size > 64 * 1024 * 1024) return { error: 'El archivo es demasiado grande' };
+  if (fs.statSync(file).size > 64 * 1024 * 1024) return { error: t('El archivo es demasiado grande') };
   return { text: fs.readFileSync(file, 'utf8') };
 });
 
@@ -466,6 +518,17 @@ ipcMain.handle('app:info', (e) => ({
 }));
 
 ipcMain.handle('window:new', () => { createWindow(); });
+
+// Idioma: lo manda cada ventana al abrir (todas comparten el mismo).
+ipcMain.on('app:lang', (e, lang) => {
+  if (I18N.getLang() === I18N.resolve(lang)) return;
+  I18N.setLang(I18N.resolve(lang));
+  updatePresence();
+});
+ipcMain.handle('app:reload-all', () => {
+  if (openFiles.size) return 'recording'; // alguna ventana está grabando
+  for (const w of windows.values()) if (!w.win.isDestroyed()) w.win.webContents.reload();
+});
 
 ipcMain.handle('window:toggle-fullscreen', (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);

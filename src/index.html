@@ -24,6 +24,15 @@
 
   <div id="toasts" class="toasts"></div>
 
+  <div id="banner" class="banner hidden" role="status">
+    <span id="bannerIcon" class="material-symbols-outlined">restart_alt</span>
+    <div class="banner-text">
+      <b id="bannerTitle"></b>
+      <span id="bannerText"></span>
+    </div>
+    <div id="bannerActions" class="banner-actions"></div>
+  </div>
+
   <div id="bar" class="bar">
     <button id="muteBtn" class="icon-btn" title="Silenciar (M)"><span class="material-symbols-outlined">volume_up</span></button>
     <input id="volume" type="range" min="0" max="100" value="100" title="Volumen (flechas arriba / abajo)">
@@ -112,7 +121,7 @@
 
     <section>
       <h3>Clips</h3>
-      <p class="hint">Los clips los guarda <b>OpenClips</b>, otra app gratuita: graba en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste.</p>
+      <p class="hint" data-i18n-html>Los clips los guarda <b>OpenClips</b>, otra app gratuita: graba en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste.</p>
       <p id="openClipsStatus" class="hint"></p>
       <div class="button-row">
         <button id="openClipsOpen" class="text-btn hidden"><span class="material-symbols-outlined">open_in_new</span> Abrir OpenClips</button>
@@ -148,10 +157,26 @@
     </section>
 
     <section>
+      <h3>Idioma</h3>
+      <label>Idioma de la app
+        <select id="language">
+          <option value="">Automático (el del sistema)</option>
+          <option value="es" data-i18n-skip>Español</option>
+          <option value="en" data-i18n-skip>English</option>
+          <option value="fr" data-i18n-skip>Français</option>
+        </select>
+      </label>
+    </section>
+
+    <section>
       <h3>Actualizaciones</h3>
       <p id="updateStatus" class="hint"></p>
       <button id="updateCheck" class="text-btn"><span class="material-symbols-outlined">refresh</span> Buscar actualizaciones</button>
       <button id="updateInstall" class="text-btn primary-btn hidden"><span class="material-symbols-outlined">restart_alt</span> Reiniciar y actualizar</button>
+    </section>
+
+    <section>
+      <button id="aboutOpen" class="text-btn"><span class="material-symbols-outlined">info</span> Acerca de OpenCapture</button>
     </section>
   </aside>
 
@@ -178,15 +203,41 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
 
       <h4>A mano</h4>
       <ol class="steps">
-        <li>Crea una cuenta gratis de Cloudflare y activa <b>R2</b> en su panel. Instala <b>Node.js</b>.</li>
-        <li>Descarga el repositorio de OpenCapture y abre una terminal en <code>tools/discord-images-worker</code>.</li>
-        <li>Ejecuta <code>npx wrangler login</code>, <code>npx wrangler r2 bucket create opencapture-imagenes</code> y <code>npx wrangler deploy</code>.</li>
-        <li>Ejecuta <code>node crear-clave.js</code> con la dirección que te dio deploy, y luego <code>npx wrangler secret put TOKEN_HASH</code> pegando la huella que mostró.</li>
+        <li data-i18n-html>Crea una cuenta gratis de Cloudflare y activa <b>R2</b> en su panel. Instala <b>Node.js</b>.</li>
+        <li data-i18n-html>Descarga el repositorio de OpenCapture y abre una terminal en <code>tools/discord-images-worker</code>.</li>
+        <li data-i18n-html>Ejecuta <code>npx wrangler login</code>, <code>npx wrangler r2 bucket create opencapture-imagenes</code> y <code>npx wrangler deploy</code>.</li>
+        <li data-i18n-html>Ejecuta <code>node crear-clave.js</code> con la dirección que te dio deploy, y luego <code>npx wrangler secret put TOKEN_HASH</code> pegando la huella que mostró.</li>
       </ol>
       <button id="tutorialGuide" class="text-btn"><span class="material-symbols-outlined">open_in_new</span> Ver la guía completa en GitHub</button>
 
       <h4>Al final</h4>
-      <p class="hint">Aquí en Ajustes > Discord da clic en <b>Importar conexión</b> y elige <b>Documentos\OpenCapture imagenes Discord.json</b>. Cuando diga "Conectado", borra ese archivo.</p>
+      <p class="hint" data-i18n-html>Aquí en Ajustes > Discord da clic en <b>Importar conexión</b> y elige <b>Documentos\OpenCapture imagenes Discord.json</b>. Cuando diga "Conectado", borra ese archivo.</p>
+    </div>
+  </div>
+
+  <div id="about" class="modal hidden">
+    <div class="modal-card about">
+      <header>
+        <h2>Acerca de OpenCapture</h2>
+        <button id="aboutClose" class="icon-btn small" title="Cerrar (Esc)"><span class="material-symbols-outlined">close</span></button>
+      </header>
+      <div class="about-top">
+        <img src="assets/icon.png" class="about-icon" alt="">
+        <div>
+          <div class="about-name" data-i18n-skip>OpenCapture</div>
+          <div id="aboutVersion" class="hint"></div>
+        </div>
+      </div>
+      <p class="hint">Para ver y escuchar tu consola en la PC con una capturadora USB, con corrección de color, capturas y grabación.</p>
+      <p class="hint">Gratis y de código abierto, con licencia MIT. Creado por Sharky.</p>
+      <div class="button-row">
+        <button id="aboutRepo" class="text-btn"><span class="material-symbols-outlined">open_in_new</span> Código en GitHub</button>
+        <button id="aboutIssues" class="text-btn"><span class="material-symbols-outlined">open_in_new</span> Reportar un problema</button>
+        <button id="aboutLicense" class="text-btn"><span class="material-symbols-outlined">open_in_new</span> Licencia</button>
+        <button id="aboutOpenClips" class="text-btn"><span class="material-symbols-outlined">open_in_new</span> OpenClips</button>
+      </div>
+      <h4>Hecho con</h4>
+      <p class="hint">Electron, mp4-muxer, electron-updater y los íconos Material Symbols de Google.</p>
     </div>
   </div>
 
@@ -265,6 +316,7 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
     </div>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="../node_modules/mp4-muxer/build/mp4-muxer.js"></script>
   <script src="recorder.js"></script>
   <script src="color.js"></script>

@@ -306,6 +306,30 @@ kbd {
 .toast.out { opacity: 0; transition: opacity 0.3s; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } }
 
+/* Aviso con botones (actualizaciones) */
+.banner {
+  position: fixed;
+  z-index: 31;
+  right: 16px;
+  bottom: 84px;
+  width: 340px;
+  max-width: calc(100% - 32px);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  animation: toast-in 0.2s ease-out;
+}
+.banner > .material-symbols-outlined { color: var(--accent, #ff4554); font-size: 22px; }
+.banner-text { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.banner-text span { color: var(--muted); }
+.banner-actions { grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.banner-actions button { padding: 6px 12px; }
+
 @media (max-width: 720px) {
   #volume { width: 70px; }
   .bar .spacer { width: 4px; }
@@ -456,6 +480,10 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 
 /* Tutorial de imágenes para Discord */
 .modal-card.tutorial { width: 560px; }
+.modal-card.about h4 { margin: 16px 0 6px; }
+.about-top { display: flex; align-items: center; gap: 14px; margin: 14px 0 10px; }
+.about-icon { width: 56px; height: 56px; border-radius: 12px; }
+.about-name { font-size: 18px; font-weight: 600; }
 .modal-card.tutorial h4 { margin: 18px 0 6px; }
 .prompt {
   margin: 8px 0;

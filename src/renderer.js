@@ -1,4 +1,11 @@
 const $ = (id) => document.getElementById(id);
+// Idioma: lo elige el usuario en Ajustes o sale del sistema (español, inglés o francés).
+const LANG_KEY = 'oc-lang';
+const langPref = new URLSearchParams(location.search).get('lang') || localStorage.getItem(LANG_KEY) || '';
+I18N.setLang(I18N.resolve(langPref, navigator.language));
+const t = I18N.t;
+I18N.translateDom(document);
+window.api.setLang(I18N.getLang());
 
 const DEFAULTS = {
   videoDeviceId: '',
@@ -57,9 +64,9 @@ function toast(text, icon = 'info', isError = false) {
   const i = document.createElement('span');
   i.className = 'material-symbols-outlined';
   i.textContent = icon;
-  const t = document.createElement('span');
-  t.textContent = text;
-  el.append(i, t);
+  const msg = document.createElement('span');
+  msg.textContent = I18N.t(text);
+  el.append(i, msg);
   $('toasts').append(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, isError ? 5000 : 2400);
 }
@@ -137,8 +144,8 @@ function fillSelect(select, items, selected) {
 }
 
 function showEmpty(title, text) {
-  $('emptyTitle').textContent = title;
-  $('emptyText').textContent = text;
+  $('emptyTitle').textContent = t(title);
+  $('emptyText').textContent = t(text);
   $('empty').classList.remove('hidden');
   reportPresence();
 }
@@ -211,8 +218,8 @@ async function refreshImagesStatus(st) {
   st = st || await window.api.imagesStatus();
   imagesConnected = st.connected;
   $('imagesStatus').textContent = st.connected
-    ? `Conectado a ${st.host}. La imagen del preajuste sale en Discord.`
-    : 'Sin conectar: Discord muestra el ícono de OpenCapture.';
+    ? t('Conectado a {host}. La imagen del preajuste sale en Discord.', { host: st.host })
+    : t('Sin conectar: Discord muestra el ícono de OpenCapture.');
   $('imagesImport').classList.toggle('hidden', st.connected);
   $('imagesDisconnect').classList.toggle('hidden', !st.connected);
 }
@@ -246,9 +253,9 @@ async function openVideo(devices) {
   const device = pickVideo(devices.video, taken);
   const options = devices.video.map((d) => {
     const used = taken.includes(d.deviceId);
-    return [d.deviceId, (d.label || 'Cámara') + (used ? ' (en uso en otra ventana)' : ''), used];
+    return [d.deviceId, (d.label || t('Cámara')) + (used ? ' ' + t('(en uso en otra ventana)') : ''), used];
   });
-  if (!device) options.unshift(['', 'Sin capturadora']);
+  if (!device) options.unshift(['', t('Sin capturadora')]);
   fillSelect($('videoDevice'), options, device ? device.deviceId : '');
   if (!device) {
     window.api.claimDevice(null);
@@ -296,8 +303,9 @@ async function openVideo(devices) {
   } catch (err) {
     window.api.claimDevice(null);
     if (busy(err)) {
-      const who = err.apps && err.apps.length ? `La está usando: ${err.apps.join(', ')}. Ciérralo` : 'Otra aplicación la está usando. Ciérrala';
-      showEmpty('La capturadora está ocupada', `${who} y la imagen vuelve sola.`);
+      showEmpty('La capturadora está ocupada', err.apps && err.apps.length
+        ? t('La está usando: {apps}. Ciérralo y la imagen vuelve sola.', { apps: err.apps.map((a) => t(a)).join(', ') })
+        : 'Otra aplicación la está usando. Ciérrala y la imagen vuelve sola.');
     } else {
       showEmpty('No se pudo abrir la capturadora', err.message || err.name);
     }
@@ -330,8 +338,8 @@ function updateSignalInfo(track) {
   const maxW = caps.width && caps.width.max, maxFps = caps.frameRate && caps.frameRate.max;
   for (const o of $('resolution').options) o.disabled = !!maxW && Number(o.value.split('x')[0]) > maxW;
   for (const o of $('fps').options) o.disabled = !!maxFps && Number(o.value) > Math.ceil(maxFps);
-  let text = `Señal actual: ${s.width} x ${s.height} a ${Math.round(s.frameRate || 0)} fps.`;
-  if (maxW) text += ` Máximo de esta capturadora: ${maxW} x ${caps.height.max} a ${Math.round(maxFps)} fps.`;
+  let text = t('Señal actual: {w} x {h} a {fps} fps.', { w: s.width, h: s.height, fps: Math.round(s.frameRate || 0) });
+  if (maxW) text += ' ' + t('Máximo de esta capturadora: {w} x {h} a {fps} fps.', { w: maxW, h: caps.height.max, fps: Math.round(maxFps) });
   $('signalInfo').textContent = text;
 }
 
@@ -343,9 +351,9 @@ async function openAudio(devices, videoDevice) {
   const device = pickAudio(devices.audio, videoDevice);
   const auto = settings.audioDeviceId === '' && device ? ` (${device.label})` : '';
   fillSelect($('audioDevice'), [
-    ['', 'Automático' + auto],
-    ...devices.audio.map((d) => [d.deviceId, d.label || 'Entrada de audio']),
-    ['none', 'Sin audio'],
+    ['', t('Automático') + auto],
+    ...devices.audio.map((d) => [d.deviceId, d.label || t('Entrada de audio')]),
+    ['none', t('Sin audio')],
   ], settings.audioDeviceId);
   if ($('audioDevice').selectedIndex < 0) $('audioDevice').value = '';
   if (!device || !videoDevice) return;
@@ -533,8 +541,8 @@ function updateIndicators() {
 
   const v = recorder.vInfo;
   $('encInfo').textContent = recorder.running && v
-    ? `Codificando ${v.width} x ${v.height} a ${v.fps} fps, ${Math.round(v.bitrate / 1e6)} Mbps (${v.hardware ? 'tarjeta gráfica' : 'automático'}).`
-    : 'El codificador se enciende solo mientras grabas.';
+    ? t('Codificando {w} x {h} a {fps} fps, {mbps} Mbps ({how}).', { w: v.width, h: v.height, fps: v.fps, mbps: Math.round(v.bitrate / 1e6), how: t(v.hardware ? 'tarjeta gráfica' : 'automático') })
+    : t('El codificador se enciende solo mientras grabas.');
 }
 
 // Enciende o apaga el codificador según haga falta (solo al grabar).
@@ -551,7 +559,7 @@ async function syncRecorder() {
 }
 
 recorder.onError = (err) => queue(async () => {
-  toast('Falló el codificador de video: ' + (err.message || err), 'error', true);
+  toast(t('Falló el codificador de video: {msg}', { msg: err.message || err }), 'error', true);
   if (recorder.recording) await stopRecording();
   await recorder.stop();
   updateIndicators();
@@ -575,11 +583,11 @@ async function saveClip() {
 
 async function refreshOpenClips() {
   const st = await window.api.openClipsStatus();
-  const ver = st.version ? ` (versión ${st.version})` : '';
+  const ver = st.version ? ' ' + t('(versión {v})', { v: st.version }) : '';
   $('openClipsStatus').textContent = !st.installed
-    ? 'No está instalada.'
-    : !st.canSave ? `Instalada${ver}. Actualízala a la 0.4.0 o posterior para guardar clips con C o F9; mientras, usa su propia tecla.`
-    : st.running ? `Instalada y abierta${ver}. Usa C, F9 o su propia tecla para guardar un clip.` : `Instalada${ver}, pero cerrada.`;
+    ? t('No está instalada.')
+    : !st.canSave ? t('Instalada{ver}. Actualízala a la 0.4.0 o posterior para guardar clips con C o F9; mientras, usa su propia tecla.', { ver })
+    : st.running ? t('Instalada y abierta{ver}. Usa C, F9 o su propia tecla para guardar un clip.', { ver }) : t('Instalada{ver}, pero cerrada.', { ver });
   $('openClipsOpen').classList.toggle('hidden', !st.installed);
   $('openClipsGet').classList.toggle('hidden', st.installed);
   return st;
@@ -595,7 +603,7 @@ async function startRecording(quiet = false) {
   if (!liveTrack(videoStream, 'video')) return toast('No hay señal para grabar', 'videocam_off');
   const free = await window.api.diskFree();
   if (free < MIN_FREE_START) {
-    toast(`Queda muy poco espacio en el disco (${(free / 2 ** 30).toFixed(1)} GB). Libera espacio para grabar.`, 'error', true);
+    toast(t('Queda muy poco espacio en el disco ({gb} GB). Libera espacio para grabar.', { gb: (free / 2 ** 30).toFixed(1) }), 'error', true);
     return null;
   }
   if (!recorder.running) {
@@ -642,7 +650,7 @@ recorder.onWriteError = (err) => queue(async () => {
 const recEvents = [];
 window.api.onRecFinished((r) => {
   recEvents.push(r);
-  if (r.ok) toast(r.recovered ? `Se recuperó una grabación que quedó a medias: ${r.name}` : 'Grabación guardada', 'movie');
+  if (r.ok) toast(r.recovered ? t('Se recuperó una grabación que quedó a medias: {name}', { name: r.name }) : 'Grabación guardada', 'movie');
   else if (r.error === 'vacia') toast('La grabación se cortó antes de guardar el primer segundo: no quedó nada.', 'error', true);
   else if (r.error === 'espacio') toast('La grabación se guardó, pero falta espacio para terminar de prepararla. Libera espacio y vuelve a abrir OpenCapture.', 'error', true);
   else toast('La grabación se guardó, pero no se pudo terminar de preparar. Se reproduce en la mayoría de los programas.', 'error', true);
@@ -708,6 +716,31 @@ $('folderBtn').onclick = () => window.api.openFolder();
 $('openRoot').onclick = () => window.api.openFolder();
 $('helpBtn').onclick = () => toggle(help);
 $('helpClose').onclick = () => toggle(help, false);
+const about = $('about');
+$('aboutOpen').onclick = () => {
+  $('aboutVersion').textContent = t('Versión {v}', { v: appInfo.version || '' });
+  toggle(about, true);
+};
+$('aboutClose').onclick = () => toggle(about, false);
+about.onclick = (e) => { if (e.target === about) toggle(about, false); };
+$('aboutRepo').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenCapture');
+$('aboutIssues').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenCapture/issues');
+$('aboutLicense').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenCapture/blob/main/LICENSE');
+$('aboutOpenClips').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips');
+// El idioma es el mismo para todas las ventanas; al cambiarlo se recargan.
+$('language').value = langPref;
+$('language').onchange = (e) => {
+  const value = e.target.value;
+  $('language').value = langPref;
+  if (recorder.recording) return toast('Detén la grabación antes de cambiar el idioma', 'error', true);
+  const setPref = (v) => (v ? localStorage.setItem(LANG_KEY, v) : localStorage.removeItem(LANG_KEY));
+  setPref(value);
+  window.api.reloadAll().then((r) => {
+    if (r !== 'recording') return;
+    setPref(langPref);
+    toast('Detén la grabación antes de cambiar el idioma', 'error', true);
+  });
+};
 help.onclick = (e) => { if (e.target === help) toggle(help, false); };
 $('settingsBtn').onclick = () => { toggle(panel); if (!panel.classList.contains('hidden')) refreshOpenClips(); };
 $('settingsClose').onclick = () => toggle(panel, false);
@@ -743,17 +776,17 @@ bindSetting('quality', 'quality', Number, () => queue(async () => {
 const signed = (v) => (v > 0 ? '+' : '') + v;
 const SLIDERS = {
   lightSliders: [
-    { key: 'exposure', label: 'Exposición', min: -200, max: 200, step: 5, fmt: (v) => (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV' },
-    { key: 'highlights', label: 'Altas luces', min: -100, max: 100 },
-    { key: 'midtones', label: 'Medios tonos', min: -100, max: 100 },
-    { key: 'shadows', label: 'Sombras', min: -100, max: 100 },
-    { key: 'contrast', label: 'Contraste', min: -100, max: 100 },
+    { key: 'exposure', label: t('Exposición'), min: -200, max: 200, step: 5, fmt: (v) => (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV' },
+    { key: 'highlights', label: t('Altas luces'), min: -100, max: 100 },
+    { key: 'midtones', label: t('Medios tonos'), min: -100, max: 100 },
+    { key: 'shadows', label: t('Sombras'), min: -100, max: 100 },
+    { key: 'contrast', label: t('Contraste'), min: -100, max: 100 },
   ],
   colorSliders: [
-    { key: 'vibrance', label: 'Intensidad', min: -100, max: 100 },
-    { key: 'saturation', label: 'Saturación', min: -100, max: 100 },
-    { key: 'temperature', label: 'Temperatura', min: -100, max: 100, fmt: (v) => (v ? signed(v) + (v > 0 ? ' cálida' : ' fría') : '0') },
-    { key: 'tint', label: 'Matiz', min: -100, max: 100, fmt: (v) => (v ? signed(v) + (v > 0 ? ' magenta' : ' verde') : '0') },
+    { key: 'vibrance', label: t('Intensidad'), min: -100, max: 100 },
+    { key: 'saturation', label: t('Saturación'), min: -100, max: 100 },
+    { key: 'temperature', label: 'Temperatura', min: -100, max: 100, fmt: (v) => (v ? signed(v) + ' ' + t(v > 0 ? 'cálida' : 'fría') : '0') },
+    { key: 'tint', label: t('Matiz'), min: -100, max: 100, fmt: (v) => (v ? signed(v) + ' ' + t(v > 0 ? 'magenta' : 'verde') : '0') },
   ],
 };
 
@@ -801,7 +834,7 @@ for (const [container, list] of Object.entries(SLIDERS)) {
     const out = document.createElement('output');
     const input = document.createElement('input');
     Object.assign(input, { type: 'range', min: s.min, max: s.max, step: s.step || 1 });
-    input.title = 'Doble clic para regresar a cero';
+    input.title = t('Doble clic para regresar a cero');
     label.append(out, input);
     $(container).append(label);
     sliderInputs[s.key] = { input, out, fmt: s.fmt || signed };
@@ -836,7 +869,7 @@ function leavePreset() {
 }
 
 function fillPresets(selected = settings.presetId || '') {
-  const items = [['', presets.length ? 'Elegir preajuste' : 'Todavía no tienes preajustes']];
+  const items = [['', t(presets.length ? 'Elegir preajuste' : 'Todavía no tienes preajustes')]];
   for (const p of presets) items.push([p.id, p.name]);
   fillSelect($('presetSelect'), items, findPreset(selected) ? selected : '');
   $('presetDelete').disabled = !findPreset(selected);
@@ -914,7 +947,7 @@ function confirmClick(btn, action) {
   btn.dataset.armed = '1';
   btn.classList.add('armed');
   if (btn.dataset.label === undefined) btn.dataset.label = btn.title;
-  btn.title = 'Clic otra vez para borrar';
+  btn.title = t('Clic otra vez para borrar');
   toast('Clic otra vez para borrar', 'delete');
   setTimeout(() => { delete btn.dataset.armed; btn.classList.remove('armed'); btn.title = btn.dataset.label; }, 3000);
 }
@@ -970,7 +1003,7 @@ function selectTile(i) {
   galleryIndex = Math.max(0, Math.min(i, tiles.length - 1));
   [...tiles].forEach((t, k) => t.classList.toggle('selected', k === galleryIndex));
   const p = presets[galleryIndex];
-  $('galleryTitle').textContent = p ? p.name : 'Nuevo preajuste';
+  $('galleryTitle').textContent = p ? p.name : t('Nuevo preajuste');
   $('galleryEdit').disabled = !p;
   tiles[galleryIndex].focus({ preventScroll: true });
   tiles[galleryIndex].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
@@ -1034,10 +1067,10 @@ let draftIcon = null;
 function openEditor(p) {
   editing = p;
   draftIcon = p ? { ...p.icon } : { symbol: SYMBOLS[presets.length % SYMBOLS.length], bg: SWATCHES[presets.length % SWATCHES.length] };
-  $('editorTitle').textContent = p ? 'Editar preajuste' : 'Nuevo preajuste';
-  $('editorHint').textContent = p
+  $('editorTitle').textContent = t(p ? 'Editar preajuste' : 'Nuevo preajuste');
+  $('editorHint').textContent = t(p
     ? 'Para cambiar los colores de este preajuste, ajústalos en Ajustes y usa "Guardar colores actuales".'
-    : 'Se guarda con el color y la luz que tienes ahora.';
+    : 'Se guarda con el color y la luz que tienes ahora.');
   $('editorName').value = p ? p.name : '';
   $('editorDelete').classList.toggle('hidden', !p);
   $('editorUpdate').classList.toggle('hidden', !p);
@@ -1182,33 +1215,78 @@ $('imagesDisconnect').onclick = () => confirmClick($('imagesDisconnect'), async 
 refreshImagesStatus().then(reportPresence);
 
 // ---------- Actualizaciones ----------
+// Aviso con botones, abajo a la derecha. Se queda hasta que el usuario elige.
+function showBanner({ icon, title, text, actions }) {
+  $('bannerIcon').textContent = icon;
+  $('bannerTitle').textContent = title;
+  $('bannerText').textContent = text || '';
+  $('bannerActions').replaceChildren(...actions.map((a) => {
+    const b = document.createElement('button');
+    b.className = a.primary ? 'primary-btn' : 'text-btn';
+    b.textContent = a.label;
+    b.onclick = () => { if (a.keep !== true) hideBanner(); if (a.onClick) a.onClick(); };
+    return b;
+  }));
+  $('banner').classList.remove('hidden');
+}
+function hideBanner() { $('banner').classList.add('hidden'); }
+
+async function installUpdate() {
+  if (recorder.recording) return toast('Detén la grabación antes de actualizar', 'error', true);
+  const r = await window.api.updateInstall();
+  if (r === 'recording') toast('Detén la grabación en todas las ventanas antes de actualizar', 'error', true);
+  else if (r === 'ok') showBanner({ icon: 'restart_alt', title: t('Actualizando...'), text: t('OpenCapture se cierra y se vuelve a abrir sola.'), actions: [] });
+}
+function offerUpdate(version) {
+  showBanner({
+    icon: 'restart_alt',
+    title: t('OpenCapture {v} está lista', { v: version }),
+    text: t('La app se cierra y se vuelve a abrir sola, ya actualizada. Si prefieres, se instala cuando la cierres.'),
+    actions: [
+      { label: t('Actualizar ahora'), primary: true, onClick: installUpdate, keep: true },
+      { label: t('Novedades'), onClick: () => window.api.openLink(`https://github.com/SharkyCodeAndMore/OpenCapture/releases/tag/v${version}`), keep: true },
+      { label: t('Después') },
+    ],
+  });
+}
+window.api.onUpdateBlocked(() => toast('Detén la grabación en todas las ventanas antes de actualizar', 'error', true));
+
 let updateToastShown = false;
 function showUpdate(u) {
-  const v = appInfo.version ? `Versión ${appInfo.version}. ` : '';
+  const v = appInfo.version ? t('Versión {v}.', { v: appInfo.version }) + ' ' : '';
   const text = {
-    dev: 'Las actualizaciones solo funcionan en la app instalada.',
-    idle: 'Busca versiones nuevas al abrir la app.',
-    checking: 'Buscando actualizaciones...',
-    none: 'Tienes la versión más reciente.',
-    downloading: `Descargando la versión ${u.version} (${u.percent || 0} %)...`,
-    ready: `La versión ${u.version} está lista. Se instala al cerrar OpenCapture.`,
-    error: 'No se pudo buscar actualizaciones. Revisa tu conexión a internet.',
+    dev: t('Las actualizaciones solo funcionan en la app instalada.'),
+    idle: t('Busca versiones nuevas al abrir la app.'),
+    checking: t('Buscando actualizaciones...'),
+    none: t('Tienes la versión más reciente.'),
+    downloading: t('Descargando la versión {v} ({p} %)...', { v: u.version, p: u.percent || 0 }),
+    ready: t('La versión {v} está lista. Se instala al cerrar OpenCapture.', { v: u.version }),
+    error: t('No se pudo buscar actualizaciones. Revisa tu conexión a internet.'),
   }[u.state] || '';
   $('updateStatus').textContent = v + text;
   $('updateInstall').classList.toggle('hidden', u.state !== 'ready');
   $('updateCheck').classList.toggle('hidden', u.state === 'ready' || u.state === 'dev');
   if (u.state === 'ready' && !updateToastShown) {
     updateToastShown = true;
-    toast(`Versión ${u.version} lista: se instala al cerrar la app`, 'restart_alt');
+    offerUpdate(u.version);
   }
 }
 window.api.onUpdate(showUpdate);
 $('updateCheck').onclick = async () => showUpdate(await window.api.updateCheck());
-$('updateInstall').onclick = async () => {
-  if (recorder.recording) return toast('Detén la grabación antes de actualizar', 'error', true);
-  const r = await window.api.updateInstall();
-  if (r === 'multi') toast('Cierra las otras ventanas de OpenCapture antes de actualizar', 'error', true);
-};
+$('updateInstall').onclick = installUpdate;
+// Primera apertura después de actualizar.
+window.api.justUpdated().then((u) => {
+  if (!u) return;
+  showBanner({
+    icon: 'check',
+    title: t('OpenCapture se actualizó a la versión {v}', { v: u.to }),
+    text: t('Antes tenías la {v}.', { v: u.from }),
+    actions: [
+      { label: t('Ver novedades'), primary: true, onClick: () => window.api.openLink(`https://github.com/SharkyCodeAndMore/OpenCapture/releases/tag/v${u.to}`) },
+      { label: t('Cerrar') },
+    ],
+  });
+});
 
 // ---------- Respaldo de preajustes ----------
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -1229,7 +1307,7 @@ $('presetsExport').onclick = async () => {
   if (!presets.length) return toast('Todavía no tienes preajustes', 'info');
   const json = JSON.stringify({ app: 'OpenCapture', kind: 'presets', version: 1, presets }, null, 1);
   const file = await window.api.exportPresets(json);
-  if (file) toast(`${presets.length} preajustes exportados`, 'download');
+  if (file) toast(t('{n} preajustes exportados', { n: presets.length }), 'download');
 };
 $('presetsImport').onclick = async () => {
   const r = await window.api.importPresets();
@@ -1253,9 +1331,9 @@ $('presetsImport').onclick = async () => {
   fillPresets();
   if (galleryOpen()) renderGallery();
   const parts = [];
-  if (added) parts.push(`${added} nuevos`);
-  if (updated) parts.push(`${updated} actualizados`);
-  toast(`Preajustes importados: ${parts.join(', ')}`, 'upload');
+  if (added) parts.push(t('{n} nuevos', { n: added }));
+  if (updated) parts.push(t('{n} actualizados', { n: updated }));
+  toast(t('Preajustes importados: {list}', { list: parts.join(', ') }), 'upload');
 };
 
 // Tutorial para montar el almacenamiento de imágenes.
@@ -1300,7 +1378,8 @@ window.addEventListener('keydown', (e) => {
     f: () => window.api.toggleFullscreen(),
     F11: () => window.api.toggleFullscreen(),
     Escape: () => {
-      if (!tutorial.classList.contains('hidden')) toggle(tutorial, false);
+      if (!about.classList.contains('hidden')) toggle(about, false);
+      else if (!tutorial.classList.contains('hidden')) toggle(tutorial, false);
       else if (!help.classList.contains('hidden')) toggle(help, false);
       else if (!panel.classList.contains('hidden')) toggle(panel, false);
       else window.api.setFullscreen(false);
@@ -1456,6 +1535,9 @@ async function selftest() {
   } catch (err) {
     result.error = String(err && err.stack || err);
   }
+  if (appInfo.selftest === 'about') { $('aboutOpen').click(); await wait(300); }
+  if (appInfo.selftest === 'banner') offerUpdate('0.8.1');
+  if (appInfo.selftest === 'updated') { openGallery(); result.updatedBanner = !$('banner').classList.contains('hidden') && $('bannerTitle').textContent; }
   if (['gallery', 'editor', 'tutorial'].includes(appInfo.selftest)) {
     // Galería con dos preajustes de muestra (uno con ícono y otro con imagen generada).
     const c = document.createElement('canvas');
@@ -1482,10 +1564,22 @@ async function selftest() {
     // Imagen que se mandaría a Discord para un preajuste con ícono de la lista.
     const png = await presetImagePng(presets[0]);
     result.discordPng = await window.api.saveFile(FOLDERS.shots, 'discord-preajuste.png', new Uint8Array(await png.arrayBuffer()));
-  } else {
+  } else if (!['about', 'banner', 'updated'].includes(appInfo.selftest)) {
     toggle(panel, true);
   }
   if (appInfo.selftest === 'fake') $('colorRange').closest('section').scrollIntoView();
+  // Idioma: textos sin traducir y restos en español (acentos) en inglés.
+  result.lang = I18N.getLang();
+  result.i18nMissing = [...I18N.missing];
+  if (result.lang === 'en') {
+    const leftovers = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const s = walker.currentNode.nodeValue.trim();
+      if (/[áéíóúñ¿¡]/i.test(s) && !walker.currentNode.parentElement.closest('[data-i18n-skip], .material-symbols-outlined')) leftovers.add(s.slice(0, 80));
+    }
+    result.i18nLeftovers = [...leftovers];
+  }
   wake();
   await wait(1200);
   window.api.selftestDone(result);

@@ -15,6 +15,8 @@ Proyecto personal, sin relación con Nintendo ni con ningún fabricante de captu
 - **Estado en Discord:** muestra "Jugando a OpenCapture" con el nombre del preajuste (se puede apagar en Ajustes). Opcionalmente, también la imagen del preajuste si conectas tu propio almacenamiento de imágenes (ver [tools/discord-images-worker](tools/discord-images-worker/LEEME.md)).
 - **Varias ventanas**, cada una con su propia capturadora, para ver más de una consola a la vez.
 - **Resolución y cuadros por segundo** configurables, hasta lo que soporte la capturadora (opciones hasta 4K y 120 fps).
+- **Idiomas:** español, inglés y francés. Sigue el idioma de Windows o se elige en Ajustes > Idioma.
+- **Acerca de:** versión, enlaces al código, a reportar problemas y a la licencia (Ajustes > Acerca de OpenCapture).
 
 Los archivos se guardan en `Videos\OpenCapture`, en las carpetas `Grabaciones` y `Capturas`. Los clips van en la carpeta que tengas configurada en OpenClips.
 
