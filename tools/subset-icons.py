@@ -17,7 +17,7 @@ ICONS = [
     "folder_open", "add_box", "keyboard", "settings", "fullscreen", "fullscreen_exit",
     "close", "restart_alt", "info", "error",
     "compare", "save", "delete", "edit",
-    "grid_view", "add", "image", "check", "palette", "add_link", "link_off", "school", "content_copy", "open_in_new", "close",
+    "grid_view", "add", "image", "check", "palette", "add_link", "link_off", "school", "content_copy", "open_in_new", "close", "download", "upload", "refresh",
     # Íconos para elegir en los preajustes (SYMBOLS en renderer.js)
     "sports_esports", "videogame_asset", "stadia_controller", "swords", "star", "favorite",
     "bolt", "local_fire_department", "rocket_launch", "pets", "castle", "landscape",

@@ -1,7 +1,7 @@
 {
   "name": "opencapture",
   "productName": "OpenCapture",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Visor de consolas por capturadora de video",
   "author": "Sharky",
   "license": "MIT",
@@ -36,9 +36,16 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "OpenCapture",
-      "artifactName": "OpenCapture Setup ${version}.${ext}",
+      "artifactName": "OpenCapture-Setup-${version}.${ext}",
       "language": "3082"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "SharkyCodeAndMore",
+        "repo": "OpenCapture"
+      }
+    ]
   },
   "devDependencies": {
     "electron": "^45.3.0",
@@ -46,6 +53,7 @@
     "material-symbols": "^0.48.3"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "mp4-muxer": "^5.2.2"
   }
 }

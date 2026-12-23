@@ -1013,6 +1013,83 @@ $('imagesDisconnect').onclick = () => confirmClick($('imagesDisconnect'), async 
 });
 refreshImagesStatus().then(reportPresence);
 
+// ---------- Actualizaciones ----------
+let updateToastShown = false;
+function showUpdate(u) {
+  const v = appInfo.version ? `Versión ${appInfo.version}. ` : '';
+  const text = {
+    dev: 'Las actualizaciones solo funcionan en la app instalada.',
+    idle: 'Busca versiones nuevas al abrir la app.',
+    checking: 'Buscando actualizaciones...',
+    none: 'Tienes la versión más reciente.',
+    downloading: `Descargando la versión ${u.version} (${u.percent || 0} %)...`,
+    ready: `La versión ${u.version} está lista. Se instala al cerrar OpenCapture.`,
+    error: 'No se pudo buscar actualizaciones. Revisa tu conexión a internet.',
+  }[u.state] || '';
+  $('updateStatus').textContent = v + text;
+  $('updateInstall').classList.toggle('hidden', u.state !== 'ready');
+  $('updateCheck').classList.toggle('hidden', u.state === 'ready' || u.state === 'dev');
+  if (u.state === 'ready' && !updateToastShown) {
+    updateToastShown = true;
+    toast(`Versión ${u.version} lista: se instala al cerrar la app`, 'restart_alt');
+  }
+}
+window.api.onUpdate(showUpdate);
+$('updateCheck').onclick = async () => showUpdate(await window.api.updateCheck());
+$('updateInstall').onclick = async () => {
+  if (recorder.recording) return toast('Detén la grabación antes de actualizar', 'error', true);
+  const r = await window.api.updateInstall();
+  if (r === 'multi') toast('Cierra las otras ventanas de OpenCapture antes de actualizar', 'error', true);
+};
+
+// ---------- Respaldo de preajustes ----------
+const HEX = /^#[0-9a-f]{6}$/i;
+function cleanPreset(p) {
+  if (!p || typeof p.name !== 'string' || !p.name.trim()) return null;
+  const color = {};
+  for (const k of Object.keys(COLOR_NEUTRAL)) {
+    const v = Number(p.color && p.color[k]);
+    if (Number.isFinite(v)) color[k] = Math.max(-100, Math.min(100, v));
+  }
+  const i = p.icon || {};
+  const icon = typeof i.image === 'string' && /^data:image\/(webp|png|jpeg);base64,/.test(i.image)
+    ? { image: i.image }
+    : { symbol: SYMBOLS.includes(i.symbol) ? i.symbol : SYMBOLS[0], bg: HEX.test(i.bg) ? i.bg : SWATCHES[0] };
+  return { id: typeof p.id === 'string' && /^[\w-]{1,40}$/.test(p.id) ? p.id : newId(), name: p.name.trim().slice(0, 40), color, icon };
+}
+$('presetsExport').onclick = async () => {
+  if (!presets.length) return toast('Todavía no tienes preajustes', 'info');
+  const json = JSON.stringify({ app: 'OpenCapture', kind: 'presets', version: 1, presets }, null, 1);
+  const file = await window.api.exportPresets(json);
+  if (file) toast(`${presets.length} preajustes exportados`, 'download');
+};
+$('presetsImport').onclick = async () => {
+  const r = await window.api.importPresets();
+  if (!r) return;
+  if (r.error) return toast(r.error, 'error', true);
+  let list;
+  try {
+    const data = JSON.parse(r.text);
+    list = Array.isArray(data) ? data : data.presets;
+    if (!Array.isArray(list)) throw new Error();
+  } catch { return toast('El archivo no es de preajustes de OpenCapture', 'error', true); }
+  const clean = list.map(cleanPreset).filter(Boolean);
+  if (!clean.length) return toast('El archivo no tiene preajustes', 'error', true);
+  const before = presets.map((p) => ({ ...p }));
+  let added = 0, updated = 0;
+  for (const p of clean) {
+    const i = presets.findIndex((x) => x.id === p.id);
+    if (i >= 0) { presets[i] = p; updated++; } else { presets.push(p); added++; }
+  }
+  if (!savePresets()) { presets = before; return; }
+  fillPresets();
+  if (galleryOpen()) renderGallery();
+  const parts = [];
+  if (added) parts.push(`${added} nuevos`);
+  if (updated) parts.push(`${updated} actualizados`);
+  toast(`Preajustes importados: ${parts.join(', ')}`, 'upload');
+};
+
 // Tutorial para montar el almacenamiento de imágenes.
 const tutorial = $('tutorial');
 $('imagesTutorial').onclick = () => toggle(tutorial, true);
@@ -1177,6 +1254,9 @@ async function selftest() {
     if (appInfo.selftest === 'editor') openEditor(presets[0]);
     if (appInfo.selftest === 'tutorial') { closeGallery(); toggle(tutorial, true); }
     result.galleryTiles = $('galleryRow').children.length;
+    // El respaldo conserva los preajustes tal cual y rechaza datos raros.
+    result.backupRoundTrip = presets.every((p) => JSON.stringify(cleanPreset(JSON.parse(JSON.stringify(p)))) === JSON.stringify(p));
+    result.backupRejects = [cleanPreset({}), cleanPreset({ name: 'x', icon: { image: 'javascript:alert(1)' } }).icon.symbol];
     // Imagen que se mandaría a Discord para un preajuste con ícono de la lista.
     const png = await presetImagePng(presets[0]);
     result.discordPng = await window.api.saveFile(FOLDERS.shots, 'discord-preajuste.png', new Uint8Array(await png.arrayBuffer()));
@@ -1191,6 +1271,7 @@ async function selftest() {
 
 (async () => {
   appInfo = await window.api.info();
+  window.api.updateStatus().then(showUpdate);
   $('rootPath').textContent = appInfo.outputRoot;
   applyVolume();
   if (!appInfo.selftest) openGallery();

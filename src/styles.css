@@ -475,3 +475,5 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 .steps { margin: 6px 0 10px; padding-left: 20px; color: var(--muted); line-height: 1.55; }
 .steps li { margin-bottom: 4px; }
 .steps code, .modal-card.tutorial .hint code { font: 12px Consolas, monospace; color: var(--text, #fff); background: rgba(255, 255, 255, 0.07); padding: 1px 5px; border-radius: 4px; }
+
+.button-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 10px; }

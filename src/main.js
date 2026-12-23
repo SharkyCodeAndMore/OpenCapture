@@ -184,6 +184,7 @@ if (!app.requestSingleInstanceLock()) {
 
     powerSaveBlocker.start('prevent-display-sleep');
     createWindow();
+    setupUpdater();
     for (let i = 1; i < SELFTEST_WINDOWS; i++) setTimeout(createWindow, 1500 * i);
   });
 
@@ -315,6 +316,74 @@ ipcMain.handle('images:upload', async (e, bytes) => {
   }
 });
 
+// ---------- Actualizaciones automáticas (GitHub Releases) ----------
+// Busca al abrir y cada 6 horas, descarga en segundo plano y se instala al cerrar la app
+// (o al dar "Reiniciar y actualizar").
+
+let autoUpdater = null;
+const update = { state: 'idle', version: '', percent: 0 };
+function sendUpdate() {
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update-status', update);
+}
+function setUpdate(patch) { Object.assign(update, patch); sendUpdate(); }
+function checkUpdates() {
+  if (!autoUpdater || update.state === 'downloading' || update.state === 'ready') return;
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+function setupUpdater() {
+  if (!app.isPackaged || SELFTEST) { update.state = 'dev'; return; }
+  try { ({ autoUpdater } = require('electron-updater')); } catch { update.state = 'dev'; return; }
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('checking-for-update', () => setUpdate({ state: 'checking' }));
+  autoUpdater.on('update-not-available', () => setUpdate({ state: 'none' }));
+  autoUpdater.on('update-available', (i) => setUpdate({ state: 'downloading', version: i.version, percent: 0 }));
+  autoUpdater.on('download-progress', (p) => setUpdate({ percent: Math.round(p.percent || 0) }));
+  autoUpdater.on('update-downloaded', (i) => setUpdate({ state: 'ready', version: i.version }));
+  autoUpdater.on('error', (err) => {
+    console.error('Actualizaciones:', err && err.message);
+    if (update.state !== 'ready') setUpdate({ state: 'error' });
+  });
+  setTimeout(checkUpdates, 8000);
+  setInterval(checkUpdates, 6 * 60 * 60 * 1000);
+}
+
+ipcMain.handle('update:status', () => update);
+ipcMain.handle('update:check', () => { checkUpdates(); return update; });
+ipcMain.handle('update:install', () => {
+  if (update.state !== 'ready') return 'not-ready';
+  if (windows.size > 1) return 'multi';
+  setImmediate(() => autoUpdater.quitAndInstall(true, true));
+  return 'ok';
+});
+
+// ---------- Respaldo de preajustes ----------
+
+ipcMain.handle('presets:export', async (e, json) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const pick = await dialog.showSaveDialog(win, {
+    title: 'Exportar preajustes',
+    defaultPath: path.join(app.getPath('documents'), 'Preajustes de OpenCapture.json'),
+    filters: [{ name: 'Preajustes de OpenCapture', extensions: ['json'] }],
+  });
+  if (pick.canceled || !pick.filePath) return '';
+  fs.writeFileSync(pick.filePath, String(json));
+  return pick.filePath;
+});
+
+ipcMain.handle('presets:import', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const pick = await dialog.showOpenDialog(win, {
+    title: 'Importar preajustes',
+    filters: [{ name: 'Preajustes de OpenCapture', extensions: ['json'] }],
+    properties: ['openFile'],
+  });
+  if (pick.canceled || !pick.filePaths[0]) return null;
+  const file = pick.filePaths[0];
+  if (fs.statSync(file).size > 64 * 1024 * 1024) return { error: 'El archivo es demasiado grande' };
+  return { text: fs.readFileSync(file, 'utf8') };
+});
+
 // ---------- Capturadora ocupada ----------
 
 // Programas que suelen tomar capturadoras y cámaras.
@@ -377,6 +446,7 @@ ipcMain.handle('app:info', (e) => ({
   outputRoot: outputRoot(),
   selftest: SELFTEST,
   platform: process.platform,
+  version: app.getVersion(),
   slot: entryOf(e) ? entryOf(e).slot : 1,
 }));
 

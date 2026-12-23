@@ -89,6 +89,10 @@
           </select>
         </label>
         <button id="openGallery" class="text-btn"><span class="material-symbols-outlined">grid_view</span> Galería de preajustes</button>
+        <div class="button-row">
+          <button id="presetsExport" class="text-btn" title="Guardar todos los preajustes en un archivo"><span class="material-symbols-outlined">download</span> Exportar</button>
+          <button id="presetsImport" class="text-btn" title="Agregar preajustes desde un archivo"><span class="material-symbols-outlined">upload</span> Importar</button>
+        </div>
         <div class="preset-row">
           <select id="presetSelect" aria-label="Preajuste"></select>
           <button id="presetDelete" class="icon-btn small" title="Borrar este preajuste"><span class="material-symbols-outlined">delete</span></button>
@@ -148,6 +152,13 @@
       <button id="imagesDisconnect" class="text-btn hidden"><span class="material-symbols-outlined">link_off</span> Desconectar</button>
       <button id="imagesTutorial" class="text-btn"><span class="material-symbols-outlined">school</span> Tutorial</button>
       <p class="hint" style="margin-top:8px">Discord solo muestra imágenes que estén en internet. Se conecta con tu propio almacenamiento, por ejemplo en Cloudflare.</p>
+    </section>
+
+    <section>
+      <h3>Actualizaciones</h3>
+      <p id="updateStatus" class="hint"></p>
+      <button id="updateCheck" class="text-btn"><span class="material-symbols-outlined">refresh</span> Buscar actualizaciones</button>
+      <button id="updateInstall" class="text-btn primary-btn hidden"><span class="material-symbols-outlined">restart_alt</span> Reiniciar y actualizar</button>
     </section>
   </aside>
 
