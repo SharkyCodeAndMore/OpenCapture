@@ -532,15 +532,29 @@ function writeStatus() {
 }
 app.on('will-quit', () => { if (!SELFTEST) { try { fs.unlinkSync(statusFile()); } catch {} } });
 
-function openClipsExe() {
-  const candidates = [];
-  try {
-    const info = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'OpenClips', 'app.json'), 'utf8'));
-    if (info && typeof info.exe === 'string') candidates.push(info.exe);
-  } catch {}
-  candidates.push(path.join(app.getPath('home'), 'OpenClips', 'OpenClips.exe'));
-  return candidates.find((f) => /OpenClips\.exe$/i.test(f) && fs.existsSync(f)) || '';
+// "--guardar" existe desde OpenClips 0.4.0; antes, esa orden abría sus Ajustes.
+const OPENCLIPS_MIN = [0, 4, 0];
+function versionAtLeast(v, min) {
+  const p = String(v || '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < min.length; i++) {
+    if ((p[i] || 0) !== min[i]) return (p[i] || 0) > min[i];
+  }
+  return true;
 }
+// Dónde está OpenClips y qué versión es. Si app.json apunta a un .exe que ya no existe,
+// se trata como no instalada. Sin app.json, se busca en la carpeta de siempre (versión antigua).
+function openClipsInfo() {
+  let info = null;
+  try { info = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'OpenClips', 'app.json'), 'utf8')); } catch {}
+  if (info) {
+    const exe = typeof info.exe === 'string' && /OpenClips\.exe$/i.test(info.exe) && fs.existsSync(info.exe) ? info.exe : '';
+    const version = String(info.version || '');
+    return { exe, version, canSave: !!exe && versionAtLeast(version, OPENCLIPS_MIN) };
+  }
+  const old = path.join(app.getPath('home'), 'OpenClips', 'OpenClips.exe');
+  return { exe: fs.existsSync(old) ? old : '', version: '', canSave: false };
+}
+const openClipsExe = () => openClipsInfo().exe;
 function openClipsRunning() {
   if (process.platform !== 'win32') return Promise.resolve(false);
   return new Promise((resolve) => {
@@ -550,8 +564,8 @@ function openClipsRunning() {
   });
 }
 ipcMain.handle('openclips:status', async () => {
-  const exe = openClipsExe();
-  return { installed: !!exe, running: exe ? await openClipsRunning() : false };
+  const info = openClipsInfo();
+  return { installed: !!info.exe, version: info.version, canSave: info.canSave, running: info.exe ? await openClipsRunning() : false };
 });
 ipcMain.handle('openclips:open', () => {
   const exe = openClipsExe();
@@ -560,10 +574,11 @@ ipcMain.handle('openclips:open', () => {
   return true;
 });
 ipcMain.handle('openclips:save', async () => {
-  const exe = openClipsExe();
-  if (!exe) return 'missing';
+  const info = openClipsInfo();
+  if (!info.exe) return 'missing';
+  if (!info.canSave) return 'old';
   if (!(await openClipsRunning())) return 'closed';
-  execFile(exe, ['--guardar'], { windowsHide: true }).unref();
+  execFile(info.exe, ['--guardar'], { windowsHide: true }).unref();
   return 'ok';
 });
 

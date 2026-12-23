@@ -149,7 +149,7 @@ let imagesConnected = false;
 let presenceSeq = 0;
 async function reportPresence() {
   const seq = ++presenceSeq;
-  const live = $('empty').classList.contains('hidden') && !!video.srcObject;
+  const live = $('empty').classList.contains('hidden') && !!video.srcObject && !noSignal;
   let p = null;
   try { p = findPreset(settings.presetId); } catch {} // todavía no se cargan los preajustes
   let image = '', smallImage = '';
@@ -373,8 +373,68 @@ async function openAudio(devices, videoDevice) {
   if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   sourceNode = audioCtx.createMediaStreamSource(audioStream);
   sourceNode.connect(gainNode);
+  // Medidor aparte del volumen: aunque esté silenciado en la app, se sabe si la consola manda sonido.
+  if (!analyser) { analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048; }
+  sourceNode.connect(analyser);
   applyVolume();
 }
+
+// ---------- Consola apagada ----------
+// Con la consola apagada, la capturadora sigue mandando su propia imagen fija de "No Signal".
+// Se considera sin señal cuando la imagen está completamente quieta Y el audio en silencio digital
+// durante 4 segundos seguidos. Una escena oscura o una pantalla de carga se mueven o suenan, y
+// en una pausa normalmente sigue la música; en cuanto algo se mueve o suena, vuelve a contar como señal.
+// El aviso solo cambia "live" en estado.json (OpenClips) y Discord; la imagen y la grabación siguen igual.
+let analyser = null;
+let noSignal = false;
+const NO_SIGNAL_MS = 4000;
+const signalCheck = { prev: null, since: 0 };
+const probe = document.createElement('canvas');
+probe.width = 64; probe.height = 36;
+const probeCtx = probe.getContext('2d', { willReadFrequently: true });
+const audioProbe = new Float32Array(2048);
+
+// Paso puro (para probarlo): recibe la luminancia actual y el pico de audio, devuelve si hay "No Signal".
+function stepSignal(state, luma, peak, now) {
+  let still = false;
+  if (state.prev && state.prev.length === luma.length) {
+    let sum = 0, max = 0;
+    for (let i = 0; i < luma.length; i++) {
+      const d = Math.abs(luma[i] - state.prev[i]);
+      sum += d;
+      if (d > max) max = d;
+    }
+    still = sum / luma.length < 0.4 && max < 6;
+  }
+  state.prev = luma;
+  const silent = peak < 1e-4;
+  if (!(still && silent)) { state.since = now; return false; }
+  return now - state.since >= NO_SIGNAL_MS;
+}
+
+function sampleSignal() {
+  if (!video.videoWidth || !liveTrack(videoStream, 'video') || !$('empty').classList.contains('hidden')) {
+    signalCheck.prev = null;
+    signalCheck.since = performance.now();
+    return setNoSignal(false);
+  }
+  probeCtx.drawImage(video, 0, 0, 64, 36);
+  const px = probeCtx.getImageData(0, 0, 64, 36).data;
+  const luma = new Float32Array(64 * 36);
+  for (let i = 0, j = 0; i < px.length; i += 4, j++) luma[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+  let peak = 0;
+  if (analyser && liveTrack(audioStream, 'audio')) {
+    analyser.getFloatTimeDomainData(audioProbe);
+    for (let i = 0; i < audioProbe.length; i++) { const a = Math.abs(audioProbe[i]); if (a > peak) peak = a; }
+  }
+  setNoSignal(stepSignal(signalCheck, luma, peak, performance.now()));
+}
+function setNoSignal(v) {
+  if (v === noSignal) return;
+  noSignal = v;
+  reportPresence();
+}
+setInterval(sampleSignal, 500);
 
 let resumeRec = false; // la grabación se cortó por falta de señal: se reanuda al volver
 async function restart() {
@@ -454,6 +514,8 @@ async function saveClip() {
     toast('Los clips ahora los guarda OpenClips. Descárgala en Ajustes > Clips', 'info');
     toggle(panel, true);
     $('openClipsStatus').scrollIntoView({ block: 'center' });
+  } else if (r === 'old') {
+    toast('Actualiza OpenClips a la versión 0.4.0 o posterior para guardar clips desde OpenCapture. Mientras, usa la tecla de OpenClips.', 'info');
   } else if (r === 'closed') {
     toast('Abre OpenClips para guardar clips', 'info');
   }
@@ -462,9 +524,11 @@ async function saveClip() {
 
 async function refreshOpenClips() {
   const st = await window.api.openClipsStatus();
+  const ver = st.version ? ` (versión ${st.version})` : '';
   $('openClipsStatus').textContent = !st.installed
     ? 'No está instalada.'
-    : st.running ? 'Instalada y abierta. Usa C, F9 o su propia tecla para guardar un clip.' : 'Instalada, pero cerrada.';
+    : !st.canSave ? `Instalada${ver}. Actualízala a la 0.4.0 o posterior para guardar clips con C o F9; mientras, usa su propia tecla.`
+    : st.running ? `Instalada y abierta${ver}. Usa C, F9 o su propia tecla para guardar un clip.` : `Instalada${ver}, pero cerrada.`;
   $('openClipsOpen').classList.toggle('hidden', !st.installed);
   $('openClipsGet').classList.toggle('hidden', st.installed);
   return st;
@@ -1246,6 +1310,22 @@ async function selftest() {
     result.devices = (await navigator.mediaDevices.enumerateDevices()).map((d) => d.kind + ': ' + d.label);
     result.encoder = { video: recorder.vInfo, audio: recorder.aInfo, buffered: recorder.bufferedSeconds() };
     result.openClips = await window.api.openClipsStatus();
+    // Consola apagada: imagen quieta + silencio 4 s = sin señal; grano de una escena oscura o música = con señal.
+    const runSignal = (makeLuma, peak) => {
+      const st = { prev: null, since: 0 };
+      let out = false;
+      for (let t = 0; t <= 5000; t += 500) out = stepSignal(st, makeLuma(t), peak, t);
+      return out;
+    };
+    const flat = () => new Float32Array(2304).fill(40);
+    const grain = (t) => new Float32Array(2304).map((_, i) => 12 + ((i * 7 + t / 500) % 5));
+    result.noSignalLogic = {
+      stillSilent: runSignal(flat, 0),
+      stillWithMusic: runSignal(flat, 0.05),
+      darkGrainSilent: runSignal(grain, 0),
+    };
+    await wait(5000);
+    result.noSignalOnFakeCamera = noSignal;
     await startRecording();
     await wait(4000);
     if (appInfo.selftest === 'disconnect') {

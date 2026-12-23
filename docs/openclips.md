@@ -21,7 +21,7 @@ Mientras está abierta, OpenCapture escribe `%APPDATA%\OpenCapture\estado.json` 
 - `pid`: proceso principal. El audio de Electron sale de un proceso hijo, así que para grabar el audio hay que incluir el árbol de procesos de este `pid`.
 - `windows`: una entrada por ventana (puede haber varias capturadoras).
   - `hwnd`: identificador de la ventana en Windows, en decimal.
-  - `live`: hay señal de la consola en esa ventana.
+  - `live`: hay señal de la consola en esa ventana. Con la consola apagada, la capturadora manda una imagen fija de "No Signal"; OpenCapture la toma como sin señal (`false`) cuando la imagen está completamente quieta y el audio en silencio digital durante 4 segundos, y vuelve a `true` en cuanto algo se mueve o suena.
   - `game`: nombre del último preajuste elegido en esa ventana. Vacío si nunca se eligió uno.
   - `fullscreen`: la ventana está en pantalla completa.
 
@@ -40,6 +40,8 @@ OpenCapture lo usa para saber si OpenClips está instalada y dónde. Si no exist
 ## 3. Guardar un clip desde OpenCapture
 
 `OpenClips.exe --guardar` le pide a la copia que ya está abierta que guarde un clip, igual que su tecla. Si no hay ninguna abierta, no hace nada y termina.
+
+Existe desde OpenClips 0.4.0; en versiones anteriores esa orden abre los Ajustes. Por eso OpenCapture lee `version` en `app.json` y solo la usa con 0.4.0 o posterior. Sin `app.json`, o con una versión menor, avisa que hay que actualizar OpenClips.
 
 OpenCapture lo usa con `C` y `F9`.
 
