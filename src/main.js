@@ -241,6 +241,7 @@ ipcMain.handle('presence:update', (e, p) => {
     live: !!p.live,
     label: String(p.label || 'Original').slice(0, 60),
     game: String(p.game || '').slice(0, 60),
+    audio: String(p.audio || '').slice(0, 200),
     image: /^https:\/\//.test(p.image || '') ? p.image : '',
     smallImage: /^https:\/\//.test(p.smallImage || '') ? p.smallImage : '',
   };
@@ -522,6 +523,7 @@ function writeStatus() {
       slot: w.slot,
       live: !!(w.presence && w.presence.live),
       game: (w.presence && w.presence.game) || '',
+      audio: (w.presence && w.presence.audio) || '',
       fullscreen: w.win.isFullScreen(),
     })),
   };

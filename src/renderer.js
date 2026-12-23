@@ -157,7 +157,8 @@ async function reportPresence() {
     [image, smallImage] = await Promise.all([presetImageUrl(p), appIconUrl()]);
     if (seq !== presenceSeq) return; // llegó un cambio más nuevo mientras se subía
   }
-  window.api.setPresence({ enabled: settings.discord, live, label: settings.presetLabel, game: settings.gameName, image, smallImage })
+  const audio = (liveTrack(audioStream, 'audio') || {}).label || '';
+  window.api.setPresence({ enabled: settings.discord, live, label: settings.presetLabel, game: settings.gameName, audio, image, smallImage })
     .then((ok) => { discordAvailable = ok; $('discordHint').classList.toggle('hidden', ok); })
     .catch(() => {});
 }
@@ -377,25 +378,78 @@ async function openAudio(devices, videoDevice) {
   if (!analyser) { analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048; }
   sourceNode.connect(analyser);
   applyVolume();
+  reportPresence(); // estado.json lleva el dispositivo de audio para OpenClips
 }
 
 // ---------- Consola apagada ----------
-// Con la consola apagada, la capturadora sigue mandando su propia imagen fija de "No Signal".
-// Se considera sin señal cuando la imagen está completamente quieta Y el audio en silencio digital
-// durante 4 segundos seguidos. Una escena oscura o una pantalla de carga se mueven o suenan, y
-// en una pausa normalmente sigue la música; en cuanto algo se mueve o suena, vuelve a contar como señal.
-// El aviso solo cambia "live" en estado.json (OpenClips) y Discord; la imagen y la grabación siguen igual.
+// Con la consola apagada o en reposo, la capturadora manda su propia imagen fija de "No Signal".
+// Dos formas de reconocerla (solo cambia "live" en estado.json para OpenClips y el estado de Discord):
+//  1. Pantalla conocida (src/assets/no-signal): fondo negro con el letrero al centro, quieta y en
+//     silencio por 2 s. Una pantalla negra de carga no tiene ese letrero, así que no se confunde.
+//  2. Otras capturadoras: imagen completamente quieta y silencio digital por 20 s seguidos.
+// En cuanto algo se mueve o suena, vuelve a contar como señal.
 let analyser = null;
 let noSignal = false;
-const NO_SIGNAL_MS = 4000;
+const KNOWN_MS = 2000;
+const GENERIC_MS = 20000;
+const NO_SIGNAL_SCREENS = ['assets/no-signal/ugreen-25773.png'];
 const signalCheck = { prev: null, since: 0 };
 const probe = document.createElement('canvas');
 probe.width = 64; probe.height = 36;
 const probeCtx = probe.getContext('2d', { willReadFrequently: true });
+// Recorte del centro de la imagen, donde va el letrero, con más detalle.
+const center = document.createElement('canvas');
+center.width = 96; center.height = 36;
+const centerCtx = center.getContext('2d', { willReadFrequently: true });
 const audioProbe = new Float32Array(2048);
+const noSignalScreens = [];
 
-// Paso puro (para probarlo): recibe la luminancia actual y el pico de audio, devuelve si hay "No Signal".
-function stepSignal(state, luma, peak, now) {
+function lumaOf(ctx, w, h) {
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const out = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < px.length; i += 4, j++) out[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+  return out;
+}
+// Toma una imagen (video o referencia) y devuelve la luminancia general y la del centro.
+function readFrame(src, w, h) {
+  probeCtx.drawImage(src, 0, 0, 64, 36);
+  centerCtx.drawImage(src, w * 0.4, h * 0.42, w * 0.2, h * 0.18, 0, 0, 96, 36);
+  return { luma: lumaOf(probeCtx, 64, 36), center: lumaOf(centerCtx, 96, 36) };
+}
+for (const url of NO_SIGNAL_SCREENS) {
+  const img = new Image();
+  img.onload = () => noSignalScreens.push(readFrame(img, img.naturalWidth, img.naturalHeight).center);
+  img.src = url;
+}
+
+// Parecido entre dos imágenes (correlación de -1 a 1). Una imagen lisa no se parece a nada.
+function similarity(a, b) {
+  let ma = 0, mb = 0;
+  for (let i = 0; i < a.length; i++) { ma += a[i]; mb += b[i]; }
+  ma /= a.length; mb /= b.length;
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i] - ma, y = b[i] - mb;
+    ab += x * y; aa += x * x; bb += y * y;
+  }
+  return aa < 1e-3 || bb < 1e-3 ? 0 : ab / Math.sqrt(aa * bb);
+}
+// ¿Es la pantalla de "No Signal" conocida? Fondo casi todo negro fuera del centro y el letrero igual.
+function isKnownNoSignal(frame, screens = noSignalScreens) {
+  let bright = 0, outside = 0;
+  for (let y = 0; y < 36; y++) {
+    for (let x = 0; x < 64; x++) {
+      if (x >= 24 && x < 40 && y >= 14 && y < 23) continue; // zona del letrero
+      outside++;
+      if (frame.luma[y * 64 + x] > 30) bright++;
+    }
+  }
+  if (bright / outside > 0.01) return false;
+  return screens.some((ref) => similarity(frame.center, ref) > 0.8);
+}
+
+// Paso puro (para probarlo): recibe la luminancia, el pico de audio y si se parece a la pantalla conocida.
+function stepSignal(state, luma, peak, now, known = false) {
   let still = false;
   if (state.prev && state.prev.length === luma.length) {
     let sum = 0, max = 0;
@@ -409,7 +463,7 @@ function stepSignal(state, luma, peak, now) {
   state.prev = luma;
   const silent = peak < 1e-4;
   if (!(still && silent)) { state.since = now; return false; }
-  return now - state.since >= NO_SIGNAL_MS;
+  return now - state.since >= (known ? KNOWN_MS : GENERIC_MS);
 }
 
 function sampleSignal() {
@@ -418,16 +472,13 @@ function sampleSignal() {
     signalCheck.since = performance.now();
     return setNoSignal(false);
   }
-  probeCtx.drawImage(video, 0, 0, 64, 36);
-  const px = probeCtx.getImageData(0, 0, 64, 36).data;
-  const luma = new Float32Array(64 * 36);
-  for (let i = 0, j = 0; i < px.length; i += 4, j++) luma[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+  const frame = readFrame(video, video.videoWidth, video.videoHeight);
   let peak = 0;
   if (analyser && liveTrack(audioStream, 'audio')) {
     analyser.getFloatTimeDomainData(audioProbe);
     for (let i = 0; i < audioProbe.length; i++) { const a = Math.abs(audioProbe[i]); if (a > peak) peak = a; }
   }
-  setNoSignal(stepSignal(signalCheck, luma, peak, performance.now()));
+  setNoSignal(stepSignal(signalCheck, frame.luma, peak, performance.now(), isKnownNoSignal(frame)));
 }
 function setNoSignal(v) {
   if (v === noSignal) return;
@@ -1310,19 +1361,40 @@ async function selftest() {
     result.devices = (await navigator.mediaDevices.enumerateDevices()).map((d) => d.kind + ': ' + d.label);
     result.encoder = { video: recorder.vInfo, audio: recorder.aInfo, buffered: recorder.bufferedSeconds() };
     result.openClips = await window.api.openClipsStatus();
-    // Consola apagada: imagen quieta + silencio 4 s = sin señal; grano de una escena oscura o música = con señal.
-    const runSignal = (makeLuma, peak) => {
+    // Consola apagada: la pantalla conocida se reconoce en 2 s; una pantalla negra o con otro letrero
+    // necesita 20 s quieta y en silencio; con música o movimiento nunca cuenta.
+    const runSignal = (makeLuma, peak, known, until = 5000) => {
       const st = { prev: null, since: 0 };
       let out = false;
-      for (let t = 0; t <= 5000; t += 500) out = stepSignal(st, makeLuma(t), peak, t);
+      for (let t = 0; t <= until; t += 500) out = stepSignal(st, makeLuma(t), peak, t, known);
       return out;
     };
     const flat = () => new Float32Array(2304).fill(40);
     const grain = (t) => new Float32Array(2304).map((_, i) => 12 + ((i * 7 + t / 500) % 5));
+    const loadImg = (url) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const ref = await loadImg('assets/no-signal/ugreen-25773.png');
+    const refFrame = readFrame(ref, ref.naturalWidth, ref.naturalHeight);
+    // Pantalla negra con un letrero blanco distinto ("Cargando...") arriba a la izquierda.
+    const other = document.createElement('canvas');
+    other.width = 1920; other.height = 1080;
+    const octx = other.getContext('2d');
+    octx.fillStyle = '#000'; octx.fillRect(0, 0, 1920, 1080);
+    octx.fillStyle = '#fff'; octx.font = '64px sans-serif'; octx.fillText('Cargando...', 820, 560);
+    const otherFrame = readFrame(other, 1920, 1080);
+    const black = document.createElement('canvas');
+    black.width = 1920; black.height = 1080;
+    black.getContext('2d').fillRect(0, 0, 1920, 1080);
+    const blackFrame = readFrame(black, 1920, 1080);
     result.noSignalLogic = {
-      stillSilent: runSignal(flat, 0),
-      stillWithMusic: runSignal(flat, 0.05),
-      darkGrainSilent: runSignal(grain, 0),
+      knownScreenRecognized: isKnownNoSignal(refFrame, [refFrame.center]) && noSignalScreens.length > 0 && isKnownNoSignal(refFrame),
+      blackScreenIsKnown: isKnownNoSignal(blackFrame),
+      loadingTextIsKnown: isKnownNoSignal(otherFrame),
+      gameFrameIsKnown: isKnownNoSignal(readFrame(video, video.videoWidth, video.videoHeight)),
+      knownAfter2s: runSignal(flat, 0, true, 2000),
+      unknownAfter5s: runSignal(flat, 0, false, 5000),
+      unknownAfter20s: runSignal(flat, 0, false, 20000),
+      knownWithMusic: runSignal(flat, 0.05, true, 5000),
+      darkGrain: runSignal(grain, 0, false, 30000),
     };
     await wait(5000);
     result.noSignalOnFakeCamera = noSignal;

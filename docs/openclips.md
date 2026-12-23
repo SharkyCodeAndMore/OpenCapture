@@ -13,7 +13,7 @@ Mientras está abierta, OpenCapture escribe `%APPDATA%\OpenCapture\estado.json` 
  "pid": 12345,
  "exe": "C:\\Users\\...\\AppData\\Local\\Programs\\opencapture\\OpenCapture.exe",
  "windows": [
-  { "hwnd": 1050402, "slot": 1, "live": true, "game": "Pokémon Rojo Fuego", "fullscreen": false }
+  { "hwnd": 1050402, "slot": 1, "live": true, "game": "Pokémon Rojo Fuego", "audio": "Interfaz de sonido digital (UGREEN 25773)", "fullscreen": false }
  ]
 }
 ```
@@ -21,8 +21,9 @@ Mientras está abierta, OpenCapture escribe `%APPDATA%\OpenCapture\estado.json` 
 - `pid`: proceso principal. El audio de Electron sale de un proceso hijo, así que para grabar el audio hay que incluir el árbol de procesos de este `pid`.
 - `windows`: una entrada por ventana (puede haber varias capturadoras).
   - `hwnd`: identificador de la ventana en Windows, en decimal.
-  - `live`: hay señal de la consola en esa ventana. Con la consola apagada, la capturadora manda una imagen fija de "No Signal"; OpenCapture la toma como sin señal (`false`) cuando la imagen está completamente quieta y el audio en silencio digital durante 4 segundos, y vuelve a `true` en cuanto algo se mueve o suena.
+  - `live`: hay señal de la consola en esa ventana. Con la consola apagada o en reposo, la capturadora manda una imagen fija de "No Signal". OpenCapture reconoce la de la UGREEN 25773 (fondo negro con el letrero al centro) en 2 segundos; con otras capturadoras, la toma como sin señal tras 20 segundos de imagen totalmente quieta y silencio digital. Vuelve a `true` en cuanto algo se mueve o suena.
   - `game`: nombre del último preajuste elegido en esa ventana. Vacío si nunca se eligió uno.
+  - `audio`: nombre del dispositivo de audio de la capturadora que usa esa ventana, tal como lo muestra Windows (desde OpenCapture 0.7.3). Vacío si no hay audio. Sirve para grabar el sonido del juego directo de la capturadora, a nivel completo, sin que importe el volumen que el usuario eligió para escuchar en OpenCapture. Chromium a veces agrega al final el identificador USB entre paréntesis, como ` (3188:1000)`; conviene quitarlo antes de compararlo con los nombres de Windows.
   - `fullscreen`: la ventana está en pantalla completa.
 
 Si el `pid` ya no existe, el archivo quedó de una sesión que se cerró mal y se debe ignorar.
