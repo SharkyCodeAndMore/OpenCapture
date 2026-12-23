@@ -1,7 +1,7 @@
 {
   "name": "opencapture",
   "productName": "OpenCapture",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Visor de consolas por capturadora de video",
   "author": "Sharky",
   "license": "MIT",
@@ -45,6 +45,10 @@
         "owner": "SharkyCodeAndMore",
         "repo": "OpenCapture"
       }
+    ],
+    "asarUnpack": [
+      "src/remux.js",
+      "node_modules/mp4-muxer/**"
     ]
   },
   "devDependencies": {

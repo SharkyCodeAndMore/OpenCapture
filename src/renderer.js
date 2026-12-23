@@ -120,7 +120,7 @@ function pickAudio(list, videoDevice) {
   return list.find((d) => d.groupId && d.groupId === videoDevice.groupId)
     || list.find((d) => name && d.label.includes(name))
     || list.find((d) => CAPTURE_HINT.test(d.label))
-    || (appInfo.selftest === 'fake' ? list[0] : null)
+    || (['fake', 'disconnect', 'crash'].includes(appInfo.selftest) ? list[0] : null)
     || null;
 }
 
@@ -307,7 +307,15 @@ async function openVideo(devices) {
 
   const track = videoStream.getVideoTracks()[0];
   track.contentHint = 'motion';
-  track.onended = () => queue(restart);
+  // Se desconectó la capturadora o se apagó la consola: si se estaba grabando, lo grabado se guarda
+  // y se sigue grabando en un archivo nuevo cuando vuelva la señal.
+  track.onended = () => queue(async () => {
+    if (recorder.recording) {
+      resumeRec = true;
+      toast('Se perdió la señal: la grabación se guardó hasta aquí. Se reanuda al volver.', 'videocam_off');
+    }
+    await restart();
+  });
   video.srcObject = videoStream;
   $('empty').classList.add('hidden');
   updateSignalInfo(track);
@@ -368,6 +376,7 @@ async function openAudio(devices, videoDevice) {
   applyVolume();
 }
 
+let resumeRec = false; // la grabación se cortó por falta de señal: se reanuda al volver
 async function restart() {
   if (recorder.recording) await stopRecording();
   await recorder.stop();
@@ -375,6 +384,10 @@ async function restart() {
   const device = await openVideo(devices);
   await openAudio(devices, device);
   await syncRecorder();
+  if (resumeRec && liveTrack(videoStream, 'video')) {
+    resumeRec = false;
+    if (await startRecording(true)) toast('Volvió la señal: se sigue grabando en un archivo nuevo', 'radio_button_checked');
+  }
 }
 
 // ---------- Volumen ----------
@@ -459,8 +472,17 @@ async function refreshOpenClips() {
 $('openClipsOpen').onclick = async () => { await window.api.openClipsOpen(); setTimeout(refreshOpenClips, 2500); };
 $('openClipsGet').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips/releases/latest');
 
-async function startRecording() {
+const MIN_FREE_START = 2 * 2 ** 30; // no empezar a grabar con menos de 2 GB libres
+const MIN_FREE_KEEP = 400 * 2 ** 20; // detener antes de llenar el disco
+let spaceTimer = null;
+
+async function startRecording(quiet = false) {
   if (!liveTrack(videoStream, 'video')) return toast('No hay señal para grabar', 'videocam_off');
+  const free = await window.api.diskFree();
+  if (free < MIN_FREE_START) {
+    toast(`Queda muy poco espacio en el disco (${(free / 2 ** 30).toFixed(1)} GB). Libera espacio para grabar.`, 'error', true);
+    return null;
+  }
   if (!recorder.running) {
     await recorder.start({
       videoTrack: liveTrack(videoStream, 'video'),
@@ -479,22 +501,50 @@ async function startRecording() {
   };
   tick();
   recTimer = setInterval(tick, 500);
+  clearInterval(spaceTimer);
+  spaceTimer = setInterval(() => queue(async () => {
+    if (!recorder.recording) return;
+    if (await window.api.diskFree() < MIN_FREE_KEEP) {
+      await stopRecording();
+      toast('El disco está casi lleno: se detuvo la grabación y se guardó hasta aquí.', 'error', true);
+    }
+  }), 15000);
   updateIndicators();
-  toast('Grabando', 'radio_button_checked');
+  if (!quiet) toast('Grabando', 'radio_button_checked');
+  return file;
 }
+
+// No se pudo escribir (disco lleno, se desconectó la unidad...): se detiene y se conserva lo escrito.
+recorder.onWriteError = (err) => queue(async () => {
+  if (!recorder.recording) return;
+  await stopRecording();
+  const full = /ENOSPC|space/i.test(String(err && err.message));
+  toast(full ? 'El disco se llenó: se detuvo la grabación y se guardó hasta donde alcanzó.'
+    : 'No se pudo seguir escribiendo la grabación: se guardó hasta donde alcanzó.', 'error', true);
+});
+
+// La grabación ya quedó lista en disco (se convierte a MP4 normal al terminar).
+const recEvents = [];
+window.api.onRecFinished((r) => {
+  recEvents.push(r);
+  if (r.ok) toast(r.recovered ? `Se recuperó una grabación que quedó a medias: ${r.name}` : 'Grabación guardada', 'movie');
+  else if (r.error === 'vacia') toast('La grabación se cortó antes de guardar el primer segundo: no quedó nada.', 'error', true);
+  else if (r.error === 'espacio') toast('La grabación se guardó, pero falta espacio para terminar de prepararla. Libera espacio y vuelve a abrir OpenCapture.', 'error', true);
+  else toast('La grabación se guardó, pero no se pudo terminar de preparar. Se reproduce en la mayoría de los programas.', 'error', true);
+});
 
 async function stopRecording() {
   clearInterval(recTimer);
-  const result = await recorder.stopRecording();
-  if (result) {
-    if (result.ok) toast('Grabación guardada', 'movie');
-    else toast('La grabación no se pudo guardar completa', 'error', true);
-  }
+  clearInterval(spaceTimer);
+  const result = await recorder.stopRecording(); // el aviso llega con rec-finished, ya preparada
   await syncRecorder();
   return result;
 }
 
-const toggleRecording = () => queue(() => (recorder.recording ? stopRecording() : startRecording()));
+const toggleRecording = () => queue(() => {
+  resumeRec = false;
+  return recorder.recording ? stopRecording() : startRecording();
+});
 
 async function screenshot() {
   if (!video.videoWidth) return toast('No hay imagen que capturar', 'videocam_off');
@@ -1198,7 +1248,25 @@ async function selftest() {
     result.openClips = await window.api.openClipsStatus();
     await startRecording();
     await wait(4000);
+    if (appInfo.selftest === 'disconnect') {
+      // Simula que se desconecta la capturadora a media grabación.
+      const t = liveTrack(videoStream, 'video');
+      t.dispatchEvent(new Event('ended'));
+      await wait(500);
+      await busy;
+      result.resumed = recorder.recording;
+      await wait(3000);
+    }
+    if (appInfo.selftest === 'crash') {
+      await wait(3000);
+      window.api.selftestCrash(); // cierra la app de golpe, a media grabación
+      await wait(60000);
+    }
     result.recording = await stopRecording();
+    const t0 = Date.now();
+    while (Date.now() - t0 < 15000 && recEvents.filter((r) => !r.recovered).length < (appInfo.selftest === 'disconnect' ? 2 : 1)) await wait(200);
+    await wait(appInfo.selftest === 'fake' ? 4000 : 0); // da tiempo a que se recupere lo que quedó de una prueba anterior
+    result.recEvents = recEvents.map((r) => ({ name: r.name, ok: r.ok, recovered: r.recovered, seconds: r.seconds, error: r.error }));
     result.screenshot = await screenshot();
 
     // Corrección de color: se mide la luminancia media y la de los puntos más claros, antes y después.

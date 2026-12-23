@@ -8,7 +8,7 @@ Proyecto personal, sin relación con Nintendo ni con ningún fabricante de captu
 
 - **Video y audio en vivo** de la capturadora, con control de volumen y pantalla completa.
 - **Clips con [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips):** OpenCapture ya no tiene búfer propio. OpenClips (otra app gratuita) graba la ventana en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste. `C` / `F9` le piden el clip. Ver [docs/openclips.md](docs/openclips.md).
-- **Grabación** continua a MP4 (H.264 + AAC), codificada con la tarjeta gráfica cuando está disponible.
+- **Grabación** continua a MP4 (H.264 + AAC), codificada con la tarjeta gráfica cuando está disponible. Aguanta fallas: si se cierra la app o se va la luz, lo grabado se recupera al volver a abrirla; si se desconecta la capturadora, se guarda y sigue grabando al volver la señal; si el disco se llena, se detiene a tiempo y conserva lo grabado.
 - **Capturas de pantalla** en PNG a resolución completa.
 - **Color y luz:** rango de la señal (completo o limitado), exposición, altas luces, medios tonos, sombras, contraste, intensidad, saturación, temperatura y matiz, procesados en la tarjeta gráfica. Preajustes con nombre y comparación con el original (mantener V).
 - **Galería de preajustes** al abrir la app: mosaicos con nombre e ícono (imagen propia o ícono con color); se elige con flechas y Enter, y se abre con G.

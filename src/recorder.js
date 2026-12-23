@@ -1,5 +1,7 @@
-// Motor de grabación: un solo codificador H.264 + AAC alimenta a la vez
-// el búfer de repetición (en memoria) y la grabación continua (a disco).
+// Motor de grabación: codificador H.264 + AAC que escribe la grabación a disco.
+// Se graba en MP4 fragmentado: cada segundo queda completo en el archivo, así que un corte
+// de luz o un cierre de golpe no lo arruinan. Al terminar, la app lo convierte a MP4 normal.
+// (El búfer en memoria y saveClip quedan de antes; los clips ahora los hace OpenClips.)
 (() => {
   const { Muxer, ArrayBufferTarget, StreamTarget } = Mp4Muxer;
 
@@ -24,6 +26,7 @@
       this.gen = 0;
       this.bufferSeconds = 30;
       this.onError = () => {};
+      this.onWriteError = () => {};
       this._reset();
     }
 
@@ -260,16 +263,39 @@
         if (!e.key || !this.vConfig) return;
         r.startTs = e.ts;
         r.withAudio = !!(this.aInfo && this.aConfig);
+        // Sin agrupar en bloques: cada fragmento (1 s) se manda a disco en cuanto está listo.
         const target = new StreamTarget({
-          chunked: true,
-          chunkSize: 4 * 2 ** 20,
           onData: (data, position) => {
-            const p = window.api.recWrite(r.id, data, position).catch((err) => { r.error = err; });
+            if (r.error) return; // después de un error ya no se escribe más
+            const p = window.api.recWrite(r.id, data, position).catch((err) => {
+              if (r.error) return;
+              r.error = err;
+              this.onWriteError(err);
+            });
             r.last = Promise.all([r.last, p]);
           },
         });
-        r.muxer = new Muxer(this._muxerOptions(target, false));
+        r.muxer = new Muxer({ ...this._muxerOptions(target, 'fragmented'), minFragmentDuration: 1 });
         first = true;
+        // Lo necesario para convertir o recuperar la grabación después (ver src/remux.js).
+        const b64 = (d) => {
+          if (!d) return '';
+          const u = d instanceof ArrayBuffer ? new Uint8Array(d) : new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+          let s = '';
+          for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+          return btoa(s);
+        };
+        window.api.recMeta(r.id, {
+          video: {
+            codec: this.vConfig.codec, width: this.vInfo.width, height: this.vInfo.height, fps: this.vInfo.fps,
+            description: b64(this.vConfig.description),
+          },
+          audio: r.withAudio ? {
+            codec: this.aInfo.codec, decoderCodec: this.aConfig.codec,
+            sampleRate: this.aInfo.sampleRate, numberOfChannels: this.aInfo.numberOfChannels,
+            description: b64(this.aConfig.description),
+          } : null,
+        }).catch(() => {});
       }
       r.muxer.addVideoChunkRaw(e.data, e.key ? 'key' : 'delta', e.ts - r.startTs, e.dur,
         first ? { decoderConfig: this.vConfig } : undefined);
@@ -289,7 +315,11 @@
       this.rec = null;
       let ok = false;
       try {
-        if (r.muxer) { r.muxer.finalize(); await r.last; ok = !r.error; }
+        if (r.muxer) {
+          try { r.muxer.finalize(); } catch {}
+          await r.last;
+          ok = !r.error;
+        }
       } finally {
         await window.api.recClose(r.id);
       }

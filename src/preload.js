@@ -29,6 +29,10 @@ contextBridge.exposeInMainWorld('api', {
   saveFile: (folder, name, data) => ipcRenderer.invoke('file:save', folder, name, data),
   recOpen: (folder, name) => ipcRenderer.invoke('rec:open', folder, name),
   recWrite: (id, data, position) => ipcRenderer.invoke('rec:write', id, data, position),
+  recMeta: (id, meta) => ipcRenderer.invoke('rec:meta', id, meta),
+  diskFree: () => ipcRenderer.invoke('disk:free'),
+  onRecFinished: (cb) => ipcRenderer.on('rec-finished', (e, r) => cb(r)),
   recClose: (id) => ipcRenderer.invoke('rec:close', id),
   selftestDone: (result) => ipcRenderer.invoke('selftest:done', result),
+  selftestCrash: () => ipcRenderer.invoke('selftest:crash'),
 });

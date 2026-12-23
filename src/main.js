@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
+const { Worker } = require('worker_threads');
 const { DiscordPresence } = require('./discord');
 
 const APP_NAME = 'OpenCapture';
@@ -14,7 +15,7 @@ const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-if (['fake', 'gallery', 'editor', 'tutorial'].includes(SELFTEST)) {
+if (['fake', 'gallery', 'editor', 'tutorial', 'disconnect', 'crash'].includes(SELFTEST)) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream');
   app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 }
@@ -138,6 +139,7 @@ function createWindow() {
     console.error(`Ventana ${slot}: el proceso terminó (${details.reason}), recargando.`);
     const entry = windows.get(id);
     if (entry) entry.deviceId = null;
+    closeFilesOf(id); // la grabación de esa ventana se conserva hasta donde llegó
     if (!win.isDestroyed() && details.reason !== 'clean-exit') win.webContents.reload();
   });
 
@@ -164,6 +166,7 @@ function createWindow() {
   win.on('closed', () => {
     clearTimeout(hangTimer);
     windows.delete(id);
+    closeFilesOf(id); // si se cerró grabando, se conserva lo grabado
     notifyOthers(id); // su capturadora quedó libre
     updatePresence();
   });
@@ -188,14 +191,20 @@ if (!app.requestSingleInstanceLock()) {
     powerSaveBlocker.start('prevent-display-sleep');
     createWindow();
     setupUpdater();
+    if (SELFTEST !== 'crash') setTimeout(recoverRecordings, 3000);
     for (let i = 1; i < SELFTEST_WINDOWS; i++) setTimeout(createWindow, 1500 * i);
   });
 
   app.on('window-all-closed', async () => {
-    // Si algo se atora al cerrar, la app termina igual para no quedar en segundo plano con la capturadora.
-    setTimeout(() => app.exit(0), 4000).unref();
+    // Si algo se atora al cerrar, la app termina igual para no quedar en segundo plano.
+    // La capturadora ya se soltó al cerrar las ventanas; solo se espera (hasta 1 minuto) a que termine
+    // de prepararse una grabación. Si no alcanza, se termina en la siguiente apertura.
     discord.stop();
-    for (const fh of openFiles.values()) { try { await fh.close(); } catch {} }
+    for (const f of openFiles.values()) { try { await f.fh.close(); } catch {} queueConvert(f.file); }
+    openFiles.clear();
+    const limit = Date.now() + 60000;
+    while ((converting || convertQueue.length) && Date.now() < limit) await new Promise((r) => setTimeout(r, 200));
+    setTimeout(() => app.exit(0), 4000).unref();
     app.quit();
   });
 }
@@ -571,26 +580,158 @@ ipcMain.handle('file:save', async (e, folder, name, data) => {
 });
 
 // Grabación larga: se escribe a disco por posiciones conforme llega.
+// ---------- Grabaciones a disco ----------
+// La grabación se escribe como MP4 fragmentado junto a un archivo "<nombre>.opencapture.json"
+// con lo necesario para terminarla. Al detenerse, se convierte a MP4 normal (src/remux.js).
+// Si la app se cierra de golpe, ese .json queda y la grabación se termina al volver a abrir.
+
+const sidecar = (file) => file + '.opencapture.json';
+const SV_DISKFULL_AFTER = Number(process.env.SV_DISKFULL_AFTER || 0); // pruebas: simula disco lleno
+
 ipcMain.handle('rec:open', async (e, folder, name) => {
   const file = targetPath(folder, name);
   const fh = await fs.promises.open(file, 'w');
   const id = nextFileId++;
-  openFiles.set(id, fh);
+  openFiles.set(id, { fh, file, owner: e.sender.id, written: 0 });
   return { id, file };
 });
 
+ipcMain.handle('rec:meta', async (e, id, meta) => {
+  const f = openFiles.get(id);
+  if (!f) return;
+  await fs.promises.writeFile(sidecar(f.file), JSON.stringify({ version: 1, started: new Date().toISOString(), attempts: 0, meta }));
+});
+
 ipcMain.handle('rec:write', async (e, id, data, position) => {
-  const fh = openFiles.get(id);
-  if (!fh) throw new Error('Archivo de grabación cerrado');
-  await fh.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength), 0, data.byteLength, position);
+  const f = openFiles.get(id);
+  if (!f) throw new Error('Archivo de grabación cerrado');
+  if (SV_DISKFULL_AFTER && f.written + data.byteLength > SV_DISKFULL_AFTER) {
+    const err = new Error('ENOSPC: no space left on device (simulado)');
+    err.code = 'ENOSPC';
+    throw err;
+  }
+  await f.fh.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength), 0, data.byteLength, position);
+  f.written += data.byteLength;
 });
 
 ipcMain.handle('rec:close', async (e, id) => {
-  const fh = openFiles.get(id);
-  if (!fh) return;
+  const f = openFiles.get(id);
+  if (!f) return;
   openFiles.delete(id);
-  await fh.close();
+  await f.fh.close();
+  queueConvert(f.file, e.sender.id);
 });
+
+function closeFilesOf(owner) {
+  for (const [id, f] of openFiles) {
+    if (f.owner !== owner) continue;
+    openFiles.delete(id);
+    f.fh.close().catch(() => {}).then(() => queueConvert(f.file, owner));
+  }
+}
+
+ipcMain.handle('disk:free', async () => {
+  try {
+    const dir = path.join(outputRoot(), 'Grabaciones');
+    fs.mkdirSync(dir, { recursive: true });
+    const s = await fs.promises.statfs(dir);
+    return s.bavail * s.bsize;
+  } catch { return Infinity; }
+});
+
+// Avisa a la ventana que grabó (o a todas si ya no existe).
+function notifyRec(owner, payload) {
+  const all = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
+  const target = all.find((w) => w.webContents.id === owner);
+  for (const w of target ? [target] : all.slice(0, 1)) w.webContents.send('rec-finished', payload);
+}
+
+const convertQueue = [];
+let converting = false;
+function queueConvert(file, owner, recovered = false) {
+  if (!fs.existsSync(sidecar(file))) return;
+  if (convertQueue.some((j) => j.file === file)) return;
+  convertQueue.push({ file, owner, recovered });
+  runConvertQueue();
+}
+
+async function runConvertQueue() {
+  if (converting) return;
+  converting = true;
+  while (convertQueue.length) {
+    const job = convertQueue.shift();
+    const result = await convertRecording(job.file);
+    console.log('Grabación terminada:', path.basename(job.file), JSON.stringify(result));
+    notifyRec(job.owner, { file: job.file, name: path.basename(job.file), recovered: job.recovered, ...result });
+  }
+  converting = false;
+}
+
+function remuxScript() {
+  // Dentro del instalador, remux.js y mp4-muxer van fuera del .asar para que el hilo los pueda cargar.
+  return path.join(__dirname, 'remux.js').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
+}
+
+async function convertRecording(file) {
+  const side = sidecar(file);
+  let info;
+  try { info = JSON.parse(await fs.promises.readFile(side, 'utf8')); } catch { return { ok: false, error: 'Faltan los datos de la grabación' }; }
+  const tmp = file + '.convirtiendo';
+  const keepAsIs = async (error) => {
+    // Sin espacio se vuelve a intentar en la siguiente apertura. Por otros errores, tras dos intentos
+    // se deja el archivo tal cual: se reproduce en la mayoría de los programas.
+    if (error !== 'espacio') info.attempts = (info.attempts || 0) + 1;
+    if (info.attempts >= 2) { try { await fs.promises.unlink(side); } catch {} }
+    else { try { await fs.promises.writeFile(side, JSON.stringify(info)); } catch {} }
+    try { await fs.promises.unlink(tmp); } catch {}
+    return { ok: false, error, kept: true };
+  };
+  try {
+    const size = (await fs.promises.stat(file)).size;
+    const free = await fs.promises.statfs(path.dirname(file)).then((s) => s.bavail * s.bsize).catch(() => Infinity);
+    if (free < size * 1.05 + 50 * 2 ** 20) return keepAsIs('espacio');
+    const result = await new Promise((resolve) => {
+      const w = new Worker(remuxScript(), { workerData: { src: file, dst: tmp, meta: info.meta } });
+      let res = null;
+      w.on('message', (m) => { if (m.result) res = m.result; });
+      w.on('error', (err) => { res = { ok: false, error: String(err.message || err) }; });
+      w.on('exit', () => resolve(res || { ok: false, error: 'La conversión se detuvo' }));
+    });
+    if (!result.ok && result.error === 'vacia') {
+      // Se cortó antes de guardar el primer segundo: no hay nada que conservar.
+      await fs.promises.unlink(file).catch(() => {});
+      await fs.promises.unlink(side).catch(() => {});
+      await fs.promises.unlink(tmp).catch(() => {});
+      return { ok: false, error: 'vacia' };
+    }
+    if (!result.ok) return keepAsIs(result.error);
+    await fs.promises.rename(tmp, file);
+    await fs.promises.unlink(side).catch(() => {});
+    return result;
+  } catch (err) {
+    return keepAsIs(String(err.message || err));
+  }
+}
+
+// Al abrir: termina grabaciones que quedaron a medias (la app o la PC se apagaron mientras se grababa).
+function recoverRecordings() {
+  const dir = path.join(outputRoot(), 'Grabaciones');
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return; }
+  const open = new Set([...openFiles.values()].map((f) => f.file));
+  for (const n of names) {
+    const full = path.join(dir, n);
+    if (n.endsWith('.convirtiendo')) { try { fs.unlinkSync(full); } catch {} continue; }
+    if (!n.endsWith('.opencapture.json')) continue;
+    const file = full.slice(0, -'.opencapture.json'.length);
+    if (open.has(file)) continue;
+    if (!fs.existsSync(file)) { try { fs.unlinkSync(full); } catch {} continue; }
+    queueConvert(file, null, true);
+  }
+}
+
+// Prueba "crash": termina la app de golpe, como un corte de luz (sin cerrar archivos ni avisar).
+ipcMain.handle('selftest:crash', () => { if (SELFTEST === 'crash') app.exit(1); });
 
 let selftestPending = SELFTEST_WINDOWS;
 ipcMain.handle('selftest:done', async (e, result) => {
