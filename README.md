@@ -6,6 +6,8 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 
 **[Download the latest version](https://github.com/SharkyCodeAndMore/OpenCapture/releases/latest)** (Windows 10 or 11).
 
+![OpenCapture showing a Nintendo Switch game, with the control bar at the bottom](docs/screenshots/main.jpg)
+
 ## Features
 
 - **Live video and audio** from the capture card, with volume control and full screen.
@@ -20,6 +22,15 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 - **Resolution and frame rate** settings, up to what the capture card supports (options up to 4K and 120 fps).
 - **Languages:** English, Spanish and French. Follows the Windows language, or choose it in Settings > Language.
 - **One-click updates:** a Windows notification and an in-app notice when a new version is ready; "Update now" closes the app, updates it and opens it again.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Preset gallery shown when the app opens](docs/screenshots/gallery.jpg) | ![Preset editor with name, icon and background color](docs/screenshots/editor.jpg) |
+| **Preset gallery:** pick the game's preset when the app opens. | **Preset editor:** your own image or an icon with a color. |
+| ![Settings panel with the color and light controls](docs/screenshots/settings.jpg) | ![Update notice with Update now, What's new and Later](docs/screenshots/update.jpg) |
+| **Color and light** controls, saved per preset. | **One-click updates** when a new version is ready. |
 
 Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings) and `Capturas` (screenshots) folders. Clips go to the folder set in OpenClips.
 
@@ -65,6 +76,16 @@ npm run dist
 ```
 
 Creates `dist\OpenCapture-Setup-<version>.exe` and the files for automatic updates (`latest.yml` and the `.blockmap`); a release needs all three. The installer is not signed, so Windows SmartScreen may show a warning when you run it.
+
+## Update the screenshots
+
+The README screenshots come from the app itself, over a game picture of your choice (a PNG saved with `S`). In PowerShell:
+
+```powershell
+$env:SV_SELFTEST='shots'; $env:SV_LANG='en'; $env:SV_OUT="$env:TEMP\oc-shots"; $env:SV_SHOT_BG='C:\path\to\game.png'; npx electron .
+```
+
+It saves `main`, `gallery`, `editor`, `settings`, `shortcuts`, `about` and `update` as PNG in that folder, then closes.
 
 ## Project structure
 

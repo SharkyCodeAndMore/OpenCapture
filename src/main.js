@@ -17,7 +17,7 @@ const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'disconnect', 'crash'].includes(SELFTEST)) {
+if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'shots', 'disconnect', 'crash'].includes(SELFTEST)) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream');
   app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 }
@@ -814,6 +814,20 @@ function recoverRecordings() {
 ipcMain.handle('selftest:crash', () => { if (SELFTEST === 'crash') app.exit(1); });
 
 let selftestPending = SELFTEST_WINDOWS;
+// README screenshots (SV_SELFTEST=shots): saves the window as <name>.png in SV_OUT.
+ipcMain.handle('selftest:shot', async (e, name) => {
+  if (SELFTEST !== 'shots' || !/^[a-z0-9-]+$/.test(name)) return;
+  const image = await e.sender.capturePage();
+  fs.mkdirSync(outputRoot(), { recursive: true });
+  fs.writeFileSync(path.join(outputRoot(), `${name}.png`), image.toPNG());
+});
+// Game picture shown instead of the fake camera in the README screenshots.
+ipcMain.handle('selftest:shot-bg', () => {
+  const file = process.env.SV_SHOT_BG;
+  if (SELFTEST !== 'shots' || !file || !fs.existsSync(file)) return '';
+  return 'data:image/png;base64,' + fs.readFileSync(file).toString('base64');
+});
+
 ipcMain.handle('selftest:done', async (e, result) => {
   const entry = entryOf(e);
   console.log(`SELFTEST_RESULT window ${entry ? entry.slot : '?'} ` + JSON.stringify(result));

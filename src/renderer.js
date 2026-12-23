@@ -59,6 +59,7 @@ let busy = Promise.resolve();
 // ---------- Utilities ----------
 
 function toast(text, icon = 'info', isError = false) {
+  if (appInfo.selftest === 'shots') return; // clean README screenshots
   const el = document.createElement('div');
   el.className = 'toast' + (isError ? ' error' : '');
   const i = document.createElement('span');
@@ -1418,7 +1419,67 @@ window.addEventListener('beforeunload', () => { stopStream(videoStream); stopStr
 
 // ---------- Startup ----------
 
+// README screenshots: each screen over a game picture, without toasts.
+async function readmeShots() {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const bg = await window.api.selftestShotBg();
+  if (bg) {
+    const img = document.createElement('img');
+    img.src = bg;
+    img.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:0';
+    document.body.prepend(img);
+    video.style.visibility = 'hidden';
+    $('colorView').style.visibility = 'hidden';
+    await img.decode();
+  }
+  const keepBar = () => { document.body.classList.remove('idle'); clearTimeout(idleTimer); };
+  const shot = async (name) => { keepBar(); await wait(500); await window.api.selftestShot(name); };
+  // Sample presets: one with the game picture, two with icons.
+  let art = '';
+  if (bg) {
+    const src = new Image();
+    src.src = bg;
+    await src.decode();
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const side = Math.min(src.naturalWidth, src.naturalHeight);
+    c.getContext('2d').drawImage(src, (src.naturalWidth - side) / 2, (src.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+    art = c.toDataURL('image/webp', 0.9);
+  }
+  presets = [
+    { id: 'a', name: 'Switch', color: { highlights: -12, midtones: -20, shadows: 8, vibrance: 15 }, icon: art ? { image: art } : { symbol: 'sports_esports', bg: '#e5484d' } },
+    { id: 'b', name: 'Night', color: { exposure: -40, temperature: 20 }, icon: { symbol: 'nightlight', bg: '#6e56cf' } },
+    { id: 'c', name: 'Retro', color: { contrast: 20 }, icon: { symbol: 'videogame_asset', bg: '#e5484d' } },
+  ];
+  savePresets();
+  applyPreset(presets[0]);
+
+  await shot('main');
+  openGallery();
+  selectTile(0);
+  await shot('gallery');
+  openEditor(presets[1]);
+  await shot('editor');
+  closeEditor();
+  closeGallery();
+  toggle(panel, true);
+  $('colorRange').closest('section').scrollIntoView();
+  await shot('settings');
+  toggle(panel, false);
+  toggle(help, true);
+  await shot('shortcuts');
+  toggle(help, false);
+  $('aboutOpen').click();
+  await shot('about');
+  toggle(about, false);
+  offerUpdate('1.0.0');
+  await shot('update');
+  hideBanner();
+  window.api.selftestDone({ ok: true });
+}
+
 async function selftest() {
+  if (appInfo.selftest === 'shots') return readmeShots();
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const result = { ok: false };
   settings.color = { ...COLOR_NEUTRAL };

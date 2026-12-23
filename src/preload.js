@@ -39,4 +39,6 @@ contextBridge.exposeInMainWorld('api', {
   recClose: (id) => ipcRenderer.invoke('rec:close', id),
   selftestDone: (result) => ipcRenderer.invoke('selftest:done', result),
   selftestCrash: () => ipcRenderer.invoke('selftest:crash'),
+  selftestShot: (name) => ipcRenderer.invoke('selftest:shot', name),
+  selftestShotBg: () => ipcRenderer.invoke('selftest:shot-bg'),
 });
