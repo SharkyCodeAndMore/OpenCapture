@@ -7,11 +7,10 @@ const DEFAULTS = {
   fps: 60,
   volume: 100,
   muted: false,
-  bufferEnabled: true,
-  bufferSeconds: 30,
   quality: 1,
   color: { ...COLOR_NEUTRAL },
   presetLabel: 'Original', // lo que se muestra en Discord
+  gameName: '', // último preajuste elegido: OpenClips lo usa como nombre del juego
   presetId: '',
   discord: true,
 };
@@ -35,7 +34,7 @@ if ('brightness' in settings || 'saturation' in settings || 'contrast' in settin
 const persist = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 const CAPTURE_HINT = /ugreen|capture|hdmi|usb video|usb3|cam link|elgato|avermedia|game/i;
-const FOLDERS = { clips: 'Clips', recordings: 'Grabaciones', shots: 'Capturas' };
+const FOLDERS = { recordings: 'Grabaciones', shots: 'Capturas' };
 
 const video = $('video');
 const colorView = new ColorView(video, $('colorView'));
@@ -158,7 +157,7 @@ async function reportPresence() {
     [image, smallImage] = await Promise.all([presetImageUrl(p), appIconUrl()]);
     if (seq !== presenceSeq) return; // llegó un cambio más nuevo mientras se subía
   }
-  window.api.setPresence({ enabled: settings.discord, live, label: settings.presetLabel, image, smallImage })
+  window.api.setPresence({ enabled: settings.discord, live, label: settings.presetLabel, game: settings.gameName, image, smallImage })
     .then((ok) => { discordAvailable = ok; $('discordHint').classList.toggle('hidden', ok); })
     .catch(() => {});
 }
@@ -401,30 +400,24 @@ function toggleMute() {
   applyVolume();
 }
 
-// ---------- Búfer, clips, grabación y capturas ----------
+// ---------- Grabación, capturas y clips (OpenClips) ----------
 
 function updateIndicators() {
-  const bufOn = settings.bufferEnabled && recorder.running;
-  $('bufPill').classList.toggle('hidden', !bufOn);
-  const s = settings.bufferSeconds;
-  $('bufLabel').textContent = s >= 60 ? `${s / 60} min` : `${s} s`;
-  $('clipBtn').classList.toggle('off', !bufOn);
   $('recBtn').classList.toggle('active', recorder.recording);
   setIcon($('recBtn'), recorder.recording ? 'stop_circle' : 'radio_button_checked');
   $('recPill').classList.toggle('hidden', !recorder.recording);
-  $('bufferEnabled').checked = settings.bufferEnabled;
 
   const v = recorder.vInfo;
   $('encInfo').textContent = recorder.running && v
     ? `Codificando ${v.width} x ${v.height} a ${v.fps} fps, ${Math.round(v.bitrate / 1e6)} Mbps (${v.hardware ? 'tarjeta gráfica' : 'automático'}).`
-    : 'El codificador está apagado mientras no haya búfer ni grabación.';
+    : 'El codificador se enciende solo mientras grabas.';
 }
 
-// Enciende o apaga el codificador según haga falta (búfer activo o grabando).
+// Enciende o apaga el codificador según haga falta (solo al grabar).
 async function syncRecorder() {
   const vTrack = liveTrack(videoStream, 'video');
-  const wanted = !!vTrack && (settings.bufferEnabled || recorder.recording);
-  recorder.bufferSeconds = settings.bufferEnabled ? settings.bufferSeconds : 0;
+  const wanted = !!vTrack && recorder.recording;
+  recorder.bufferSeconds = 0;
   if (wanted && !recorder.running) {
     await recorder.start({ videoTrack: vTrack, audioTrack: liveTrack(audioStream, 'audio'), quality: settings.quality });
   } else if (!wanted && recorder.running) {
@@ -440,14 +433,31 @@ recorder.onError = (err) => queue(async () => {
   updateIndicators();
 });
 
+// Los clips los guarda OpenClips: aquí solo se le pide. OpenClips avisa por su cuenta,
+// así no aparece un aviso de OpenCapture dentro del siguiente clip.
 async function saveClip() {
-  if (!settings.bufferEnabled) return toast('El búfer de repetición está apagado (B para activarlo)', 'history_toggle_off');
-  const clip = recorder.saveClip();
-  if (!clip) return toast('Todavía no hay video en el búfer', 'hourglass_empty');
-  const file = await window.api.saveFile(FOLDERS.clips, `Clip ${stamp()}${FILE_TAG}.mp4`, clip.data);
-  toast(`Clip guardado (${Math.round(clip.seconds)} s)`, 'movie');
-  return file;
+  const r = await window.api.openClipsSave();
+  if (r === 'missing') {
+    toast('Los clips ahora los guarda OpenClips. Descárgala en Ajustes > Clips', 'info');
+    toggle(panel, true);
+    $('openClipsStatus').scrollIntoView({ block: 'center' });
+  } else if (r === 'closed') {
+    toast('Abre OpenClips para guardar clips', 'info');
+  }
+  return r;
 }
+
+async function refreshOpenClips() {
+  const st = await window.api.openClipsStatus();
+  $('openClipsStatus').textContent = !st.installed
+    ? 'No está instalada.'
+    : st.running ? 'Instalada y abierta. Usa C, F9 o su propia tecla para guardar un clip.' : 'Instalada, pero cerrada.';
+  $('openClipsOpen').classList.toggle('hidden', !st.installed);
+  $('openClipsGet').classList.toggle('hidden', st.installed);
+  return st;
+}
+$('openClipsOpen').onclick = async () => { await window.api.openClipsOpen(); setTimeout(refreshOpenClips, 2500); };
+$('openClipsGet').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips/releases/latest');
 
 async function startRecording() {
   if (!liveTrack(videoStream, 'video')) return toast('No hay señal para grabar', 'videocam_off');
@@ -457,7 +467,7 @@ async function startRecording() {
       audioTrack: liveTrack(audioStream, 'audio'),
       quality: settings.quality,
     });
-    recorder.bufferSeconds = settings.bufferEnabled ? settings.bufferSeconds : 0;
+    recorder.bufferSeconds = 0;
   }
   const file = await recorder.startRecording(FOLDERS.recordings, `Grabación ${stamp()}${FILE_TAG}.mp4`);
   if (!file) return;
@@ -505,14 +515,6 @@ async function screenshot() {
   return file;
 }
 
-function toggleBuffer() {
-  settings.bufferEnabled = !settings.bufferEnabled;
-  persist();
-  queue(syncRecorder);
-  toast(settings.bufferEnabled ? 'Búfer de repetición activado' : 'Búfer de repetición desactivado',
-    settings.bufferEnabled ? 'history' : 'history_toggle_off');
-}
-
 // ---------- Interfaz ----------
 
 const panel = $('settings');
@@ -535,14 +537,14 @@ window.addEventListener('mousedown', wake);
 $('muteBtn').onclick = toggleMute;
 $('volume').oninput = (e) => setVolume(Number(e.target.value));
 $('shotBtn').onclick = () => queue(screenshot);
-$('clipBtn').onclick = () => queue(saveClip);
+$('clipBtn').onclick = () => saveClip();
 $('recBtn').onclick = toggleRecording;
 $('folderBtn').onclick = () => window.api.openFolder();
 $('openRoot').onclick = () => window.api.openFolder();
 $('helpBtn').onclick = () => toggle(help);
 $('helpClose').onclick = () => toggle(help, false);
 help.onclick = (e) => { if (e.target === help) toggle(help, false); };
-$('settingsBtn').onclick = () => toggle(panel);
+$('settingsBtn').onclick = () => { toggle(panel); if (!panel.classList.contains('hidden')) refreshOpenClips(); };
 $('settingsClose').onclick = () => toggle(panel, false);
 $('fsBtn').onclick = () => window.api.toggleFullscreen();
 $('newWinBtn').onclick = () => window.api.newWindow();
@@ -565,13 +567,11 @@ bindSetting('videoDevice', 'videoDeviceId', String, () => queue(restart));
 bindSetting('audioDevice', 'audioDeviceId', String, () => queue(restart));
 bindSetting('resolution', 'resolution', String, () => queue(restart));
 bindSetting('fps', 'fps', Number, () => queue(restart));
-bindSetting('bufferSeconds', 'bufferSeconds', Number, () => queue(syncRecorder));
 bindSetting('quality', 'quality', Number, () => queue(async () => {
   if (recorder.recording) return toast('La nueva calidad se aplica al terminar la grabación', 'info');
   await recorder.stop();
   await syncRecorder();
 }));
-$('bufferEnabled').onchange = (e) => { e.target.blur(); toggleBuffer(); };
 
 // ---------- Imagen: color y luz ----------
 
@@ -624,6 +624,8 @@ function savePresets() {
 }
 const findPreset = (id) => presets.find((p) => p.id === id);
 loadPresets();
+// Versiones anteriores no guardaban el nombre del juego: se toma del preajuste elegido.
+if (!settings.gameName && findPreset(settings.presetId)) settings.gameName = findPreset(settings.presetId).name;
 
 const sliderInputs = {};
 for (const [container, list] of Object.entries(SLIDERS)) {
@@ -678,6 +680,7 @@ function fillPresets(selected = settings.presetId || '') {
 function applyPreset(p) {
   settings.color = { ...COLOR_NEUTRAL, ...p.color };
   settings.presetId = p.id;
+  settings.gameName = p.name;
   persist();
   applyColor();
   fillPresets(p.id);
@@ -1142,13 +1145,12 @@ window.addEventListener('keydown', (e) => {
     ArrowDown: () => setVolume(settings.volume - 5),
     s: () => queue(screenshot),
     F12: () => queue(screenshot),
-    c: () => queue(saveClip),
-    F9: () => queue(saveClip),
+    c: () => saveClip(),
+    F9: () => saveClip(),
     r: toggleRecording,
-    b: toggleBuffer,
     o: () => window.api.openFolder(),
     g: openGallery,
-    a: () => toggle(panel),
+    a: () => $('settingsBtn').onclick(),
     h: () => toggle(help),
     '?': () => toggle(help),
   };
@@ -1193,7 +1195,7 @@ async function selftest() {
     result.empty = $('empty').classList.contains('hidden') ? null : $('emptyTitle').textContent + ' | ' + $('emptyText').textContent;
     result.devices = (await navigator.mediaDevices.enumerateDevices()).map((d) => d.kind + ': ' + d.label);
     result.encoder = { video: recorder.vInfo, audio: recorder.aInfo, buffered: recorder.bufferedSeconds() };
-    result.clip = await saveClip();
+    result.openClips = await window.api.openClipsStatus();
     await startRecording();
     await wait(4000);
     result.recording = await stopRecording();

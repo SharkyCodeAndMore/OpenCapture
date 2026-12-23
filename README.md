@@ -7,7 +7,7 @@ Proyecto personal, sin relación con Nintendo ni con ningún fabricante de captu
 ## Funciones
 
 - **Video y audio en vivo** de la capturadora, con control de volumen y pantalla completa.
-- **Búfer de repetición** como el de OBS: guarda los últimos 15 segundos a 5 minutos con una tecla.
+- **Clips con [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips):** OpenCapture ya no tiene búfer propio. OpenClips (otra app gratuita) graba la ventana en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste. `C` / `F9` le piden el clip. Ver [docs/openclips.md](docs/openclips.md).
 - **Grabación** continua a MP4 (H.264 + AAC), codificada con la tarjeta gráfica cuando está disponible.
 - **Capturas de pantalla** en PNG a resolución completa.
 - **Color y luz:** rango de la señal (completo o limitado), exposición, altas luces, medios tonos, sombras, contraste, intensidad, saturación, temperatura y matiz, procesados en la tarjeta gráfica. Preajustes con nombre y comparación con el original (mantener V).
@@ -16,7 +16,7 @@ Proyecto personal, sin relación con Nintendo ni con ningún fabricante de captu
 - **Varias ventanas**, cada una con su propia capturadora, para ver más de una consola a la vez.
 - **Resolución y cuadros por segundo** configurables, hasta lo que soporte la capturadora (opciones hasta 4K y 120 fps).
 
-Los archivos se guardan en `Videos\OpenCapture`, en las carpetas `Clips`, `Grabaciones` y `Capturas`.
+Los archivos se guardan en `Videos\OpenCapture`, en las carpetas `Grabaciones` y `Capturas`. Los clips van en la carpeta que tengas configurada en OpenClips.
 
 ## Atajos de teclado
 
@@ -27,9 +27,8 @@ Los archivos se guardan en `Videos\OpenCapture`, en las carpetas `Clips`, `Graba
 | `M` | Silenciar |
 | `↑` / `↓` | Subir o bajar volumen |
 | `S` / `F12` | Captura de pantalla |
-| `C` / `F9` | Guardar clip del búfer de repetición |
+| `C` / `F9` | Guardar clip con OpenClips |
 | `R` | Iniciar o detener grabación |
-| `B` | Activar o desactivar el búfer |
 | `Ctrl+N` | Nueva ventana para otra capturadora |
 | `O` | Abrir la carpeta de archivos |
 | `A` | Ajustes |
@@ -80,7 +79,7 @@ Con un dispositivo simulado, sin capturadora conectada:
 SV_SELFTEST=fake SV_OUT=./salida-prueba npm start
 ```
 
-Abre la app, guarda un clip, graba unos segundos, toma una captura y se cierra. `SV_WINDOWS=2` abre dos ventanas.
+Abre la app, graba unos segundos, toma una captura y se cierra. `SV_WINDOWS=2` abre dos ventanas.
 
 ## Licencia
 

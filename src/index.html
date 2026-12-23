@@ -20,9 +20,6 @@
   <div id="status" class="status">
     <div id="recPill" class="pill rec hidden"><span class="dot"></span><span id="recTime">00:00</span></div>
     <div id="origPill" class="pill orig hidden"><span class="material-symbols-outlined">compare</span>Original</div>
-    <div id="bufPill" class="pill buf hidden" title="Búfer de repetición activo">
-      <span class="material-symbols-outlined">history</span><span id="bufLabel">30 s</span>
-    </div>
   </div>
 
   <div id="toasts" class="toasts"></div>
@@ -32,7 +29,7 @@
     <input id="volume" type="range" min="0" max="100" value="100" title="Volumen (flechas arriba / abajo)">
     <div class="spacer"></div>
     <button id="shotBtn" class="icon-btn" title="Captura de pantalla (S o F12)"><span class="material-symbols-outlined">photo_camera</span></button>
-    <button id="clipBtn" class="icon-btn" title="Guardar clip del búfer (C o F9)"><span class="material-symbols-outlined">replay_30</span></button>
+    <button id="clipBtn" class="icon-btn" title="Guardar clip con OpenClips (C o F9)"><span class="material-symbols-outlined">replay_30</span></button>
     <button id="recBtn" class="icon-btn" title="Grabar / detener (R)"><span class="material-symbols-outlined">radio_button_checked</span></button>
     <div class="sep"></div>
     <button id="galleryBtn" class="icon-btn" title="Galería de preajustes (G)"><span class="material-symbols-outlined">grid_view</span></button>
@@ -109,22 +106,18 @@
           <button id="compareBtn" class="text-btn" title="Mantén presionado para ver la señal original (o mantén V)"><span class="material-symbols-outlined">compare</span> Comparar</button>
           <button id="imageReset" class="text-btn"><span class="material-symbols-outlined">restart_alt</span> Restablecer</button>
         </div>
-        <p class="hint" style="margin-top:8px">Doble clic en un control lo regresa a cero. Se aplica a lo que ves y a las capturas; los clips y grabaciones guardan la señal original.</p>
+        <p class="hint" style="margin-top:8px">Doble clic en un control lo regresa a cero. Se aplica a lo que ves, a las capturas y a los clips de OpenClips; las grabaciones guardan la señal original.</p>
       </div>
     </section>
 
     <section>
-      <h3>Búfer de repetición</h3>
-      <label class="check"><input id="bufferEnabled" type="checkbox"> Mantener el búfer activo</label>
-      <label>Duración del clip
-        <select id="bufferSeconds">
-          <option value="15">15 segundos</option>
-          <option value="30">30 segundos</option>
-          <option value="60">1 minuto</option>
-          <option value="120">2 minutos</option>
-          <option value="300">5 minutos</option>
-        </select>
-      </label>
+      <h3>Clips</h3>
+      <p class="hint">Los clips los guarda <b>OpenClips</b>, otra app gratuita: graba en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste.</p>
+      <p id="openClipsStatus" class="hint"></p>
+      <div class="button-row">
+        <button id="openClipsOpen" class="text-btn hidden"><span class="material-symbols-outlined">open_in_new</span> Abrir OpenClips</button>
+        <button id="openClipsGet" class="text-btn hidden"><span class="material-symbols-outlined">download</span> Descargar OpenClips</button>
+      </div>
     </section>
 
     <section>
@@ -260,9 +253,8 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
         <dt><kbd>M</kbd></dt><dd>Silenciar</dd>
         <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Subir / bajar volumen</dd>
         <dt><kbd>S</kbd> <kbd>F12</kbd></dt><dd>Captura de pantalla</dd>
-        <dt><kbd>C</kbd> <kbd>F9</kbd></dt><dd>Guardar clip del búfer de repetición</dd>
+        <dt><kbd>C</kbd> <kbd>F9</kbd></dt><dd>Guardar clip con OpenClips</dd>
         <dt><kbd>R</kbd></dt><dd>Iniciar / detener grabación</dd>
-        <dt><kbd>B</kbd></dt><dd>Activar / desactivar el búfer</dd>
         <dt><kbd>O</kbd></dt><dd>Abrir carpeta de archivos</dd>
         <dt><kbd>A</kbd></dt><dd>Ajustes</dd>
         <dt><kbd>Ctrl</kbd> <kbd>N</kbd></dt><dd>Nueva ventana para otra capturadora</dd>

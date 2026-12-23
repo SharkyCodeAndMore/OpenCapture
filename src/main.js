@@ -113,7 +113,10 @@ function createWindow() {
     },
   });
   const id = win.webContents.id;
-  windows.set(id, { win, slot, deviceId: null });
+  // Identificador de la ventana para Windows: OpenClips lo usa para grabar justo esta ventana.
+  let hwnd = 0;
+  try { const b = win.getNativeWindowHandle(); hwnd = Number(b.length >= 8 ? b.readBigUInt64LE(0) : b.readUInt32LE(0)); } catch {}
+  windows.set(id, { win, slot, deviceId: null, hwnd });
 
   win.setMenu(null);
   win.loadFile(path.join(__dirname, 'index.html'), { query: { slot: String(slot) } });
@@ -155,7 +158,7 @@ function createWindow() {
     win.setBounds({ x, y, width, height });
   });
 
-  const sendFs = () => { if (!win.isDestroyed()) win.webContents.send('fullscreen-changed', win.isFullScreen()); };
+  const sendFs = () => { if (!win.isDestroyed()) win.webContents.send('fullscreen-changed', win.isFullScreen()); writeStatus(); };
   win.on('enter-full-screen', sendFs);
   win.on('leave-full-screen', sendFs);
   win.on('closed', () => {
@@ -204,6 +207,7 @@ const presenceStart = Date.now();
 
 // Junta lo que reporta cada ventana: el preajuste ("Switch"), o "2 consolas" con varias. Discord ya pone "OpenCapture" arriba.
 function updatePresence() {
+  writeStatus();
   if (SELFTEST) return;
   const list = [...windows.values()]
     .filter((w) => w.presence && w.presence.enabled)
@@ -227,6 +231,7 @@ ipcMain.handle('presence:update', (e, p) => {
     enabled: !!p.enabled,
     live: !!p.live,
     label: String(p.label || 'Original').slice(0, 60),
+    game: String(p.game || '').slice(0, 60),
     image: /^https:\/\//.test(p.image || '') ? p.image : '',
     smallImage: /^https:\/\//.test(p.smallImage || '') ? p.smallImage : '',
   };
@@ -481,8 +486,76 @@ ipcMain.handle('device:claim', (e, deviceId) => {
 
 // Solo abre en el navegador páginas del repositorio de OpenCapture.
 const REPO_URL = 'https://github.com/SharkyCodeAndMore/OpenCapture';
+const OPENCLIPS_URL = 'https://github.com/SharkyCodeAndMore/OpenClips';
 ipcMain.handle('link:open', async (e, url) => {
-  if (typeof url === 'string' && (url === REPO_URL || url.startsWith(REPO_URL + '/'))) await shell.openExternal(url);
+  const ok = [REPO_URL, OPENCLIPS_URL].some((r) => url === r || (typeof url === 'string' && url.startsWith(r + '/')));
+  if (ok) await shell.openExternal(url);
+});
+
+// ---------- Conexión con OpenClips ----------
+// OpenCapture ya no guarda clips: de eso se encarga OpenClips (otra app del mismo autor).
+// Contrato entre las dos apps (ver docs/openclips.md):
+//  - OpenCapture escribe %APPDATA%\OpenCapture\estado.json con sus ventanas, si hay señal y el juego (preajuste).
+//  - OpenClips escribe %APPDATA%\OpenClips\app.json con la ruta de su .exe.
+//  - "OpenClips.exe --guardar" le pide a OpenClips que guarde un clip.
+
+const statusFile = () => path.join(app.getPath('userData'), 'estado.json');
+let lastStatus = '';
+function writeStatus() {
+  const list = [...windows.values()].filter((w) => w.hwnd && !w.win.isDestroyed()).sort((a, b) => a.slot - b.slot);
+  const data = {
+    app: 'OpenCapture',
+    version: app.getVersion(),
+    pid: process.pid,
+    exe: process.execPath,
+    windows: list.map((w) => ({
+      hwnd: w.hwnd,
+      slot: w.slot,
+      live: !!(w.presence && w.presence.live),
+      game: (w.presence && w.presence.game) || '',
+      fullscreen: w.win.isFullScreen(),
+    })),
+  };
+  const text = JSON.stringify(data, null, 1);
+  if (text === lastStatus) return;
+  lastStatus = text;
+  try { fs.writeFileSync(statusFile(), text); } catch {}
+}
+app.on('will-quit', () => { if (!SELFTEST) { try { fs.unlinkSync(statusFile()); } catch {} } });
+
+function openClipsExe() {
+  const candidates = [];
+  try {
+    const info = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'OpenClips', 'app.json'), 'utf8'));
+    if (info && typeof info.exe === 'string') candidates.push(info.exe);
+  } catch {}
+  candidates.push(path.join(app.getPath('home'), 'OpenClips', 'OpenClips.exe'));
+  return candidates.find((f) => /OpenClips\.exe$/i.test(f) && fs.existsSync(f)) || '';
+}
+function openClipsRunning() {
+  if (process.platform !== 'win32') return Promise.resolve(false);
+  return new Promise((resolve) => {
+    execFile('tasklist', ['/FI', 'IMAGENAME eq OpenClips.exe', '/NH', '/FO', 'CSV'], { windowsHide: true }, (err, out) => {
+      resolve(!err && /"OpenClips\.exe"/i.test(out || ''));
+    });
+  });
+}
+ipcMain.handle('openclips:status', async () => {
+  const exe = openClipsExe();
+  return { installed: !!exe, running: exe ? await openClipsRunning() : false };
+});
+ipcMain.handle('openclips:open', () => {
+  const exe = openClipsExe();
+  if (!exe) return false;
+  execFile(exe, [], { windowsHide: false }).unref();
+  return true;
+});
+ipcMain.handle('openclips:save', async () => {
+  const exe = openClipsExe();
+  if (!exe) return 'missing';
+  if (!(await openClipsRunning())) return 'closed';
+  execFile(exe, ['--guardar'], { windowsHide: true }).unref();
+  return 'ok';
 });
 
 ipcMain.handle('folder:open', async (e, folder) => {
