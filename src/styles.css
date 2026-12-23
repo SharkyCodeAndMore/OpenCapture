@@ -26,7 +26,7 @@ body.idle { cursor: none; }
 
 .hidden { display: none !important; }
 
-/* Material Symbols reducida a los iconos que usa la app (tools/subset-icons.py). */
+/* Material Symbols reduced to the icons the app uses (tools/subset-icons.py). */
 @font-face {
   font-family: "Material Symbols Outlined";
   font-style: normal;
@@ -58,7 +58,7 @@ body.idle { cursor: none; }
   object-fit: contain;
   background: #000;
 }
-/* La vista corregida tapa al video; el video sigue corriendo debajo como fuente. */
+/* The corrected view covers the video; the video keeps running underneath as the source. */
 #colorView { pointer-events: none; }
 
 h4 {
@@ -85,7 +85,7 @@ h4 {
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill.orig { color: #fff; background: rgba(40, 40, 46, 0.85); }
 
-/* Estado sin señal */
+/* No signal state */
 .empty {
   position: fixed;
   inset: 0;
@@ -102,7 +102,7 @@ h4 {
 .empty h1 { margin: 8px 0 0; font-size: 20px; font-weight: 600; }
 .empty p { margin: 0 0 12px; color: var(--muted); max-width: 420px; }
 
-/* Indicadores */
+/* Indicators */
 .status {
   position: fixed;
   top: 14px;
@@ -134,7 +134,7 @@ h4 {
 body.idle .pill.buf { opacity: 0; }
 @keyframes blink { 50% { opacity: 0.25; } }
 
-/* Barra de controles */
+/* Control bar */
 .bar {
   position: fixed;
   left: 50%;
@@ -196,7 +196,7 @@ body.idle .bar { opacity: 0; transform: translateX(-50%) translateY(10px); point
 .text-btn:hover { background: rgba(255, 255, 255, 0.12); }
 .text-btn .material-symbols-outlined { font-size: 18px; }
 
-/* Panel de ajustes */
+/* Settings panel */
 .panel {
   position: fixed;
   top: 0;
@@ -244,7 +244,7 @@ label.slider input { display: block; width: 100%; margin-top: 6px; accent-color:
 .hint { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
 .hint.path { margin-top: 8px; word-break: break-all; user-select: text; }
 
-/* Ayuda */
+/* Help */
 .modal {
   position: fixed;
   inset: 0;
@@ -277,7 +277,7 @@ kbd {
   text-align: center;
 }
 
-/* Avisos */
+/* Toasts */
 .toasts {
   position: fixed;
   z-index: 30;
@@ -306,7 +306,7 @@ kbd {
 .toast.out { opacity: 0; transition: opacity 0.3s; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } }
 
-/* Aviso con botones (actualizaciones) */
+/* Notice with buttons (updates) */
 .banner {
   position: fixed;
   z-index: 31;
@@ -335,7 +335,7 @@ kbd {
   .bar .spacer { width: 4px; }
 }
 
-/* Galería de preajustes */
+/* Preset gallery */
 body.gallery-open #bar, body.gallery-open #status { display: none; }
 .gallery {
   position: fixed;
@@ -415,7 +415,7 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 }
 .gallery-foot kbd { margin-right: 2px; }
 
-/* Editor de preajuste */
+/* Preset editor */
 .modal-card.editor { width: 520px; }
 .editor-top { display: flex; gap: 18px; align-items: flex-start; margin-top: 8px; }
 .editor-preview { width: 120px; flex: 0 0 120px; aspect-ratio: 1; }
@@ -478,7 +478,7 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 .text-btn.armed, .icon-btn.armed { background: rgba(255, 69, 84, 0.3); color: #fff; }
 #openGallery { margin-bottom: 10px; }
 
-/* Tutorial de imágenes para Discord */
+/* Discord images tutorial */
 .modal-card.tutorial { width: 560px; }
 .modal-card.about h4 { margin: 16px 0 6px; }
 .about-top { display: flex; align-items: center; gap: 14px; margin: 14px 0 10px; }

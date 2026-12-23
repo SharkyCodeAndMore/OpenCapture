@@ -1,9 +1,9 @@
-// Estado en Discord ("Jugando a OpenCapture") por el canal local de Discord (Rich Presence).
-// No usa internet ni librerías: habla con la app de Discord abierta en la misma PC.
+// Discord status ("Playing OpenCapture") through Discord's local channel (Rich Presence).
+// No internet or libraries: it talks to the Discord app running on the same PC.
 const net = require('net');
 const path = require('path');
 
-// ID de la aplicación "OpenCapture" en el Discord Developer Portal (es público, no es una clave).
+// ID of the "OpenCapture" application in the Discord Developer Portal (public, not a secret).
 const CLIENT_ID = process.env.SV_DISCORD_ID || '1583909178517364748';
 
 const OP = { HANDSHAKE: 0, FRAME: 1, CLOSE: 2, PING: 3, PONG: 4 };
@@ -18,8 +18,8 @@ class DiscordPresence {
   constructor() {
     this.socket = null;
     this.ready = false;
-    this.activity = null;   // lo último que se quiere mostrar (null = nada)
-    this.sent = '';         // lo último enviado, para no repetir
+    this.activity = null;   // the latest thing to show (null = nothing)
+    this.sent = '';         // the last thing sent, to avoid repeating it
     this.buffer = Buffer.alloc(0);
     this.retryTimer = null;
     this.stopped = false;
@@ -28,7 +28,7 @@ class DiscordPresence {
 
   get available() { return !!CLIENT_ID; }
 
-  // activity: { details, state, start } o null para quitar el estado.
+  // activity: { details, state, start } or null to clear the status.
   set(activity) {
     this.activity = activity;
     if (!this.available || this.stopped) return;
@@ -47,7 +47,7 @@ class DiscordPresence {
       this._write(OP.HANDSHAKE, { v: 1, client_id: CLIENT_ID });
     });
     sock.on('error', () => {
-      // Ese número de canal no existe: se prueba el siguiente (Discord usa del 0 al 9).
+      // That channel number doesn't exist: try the next one (Discord uses 0 to 9).
       if (!this.ready && this.socket === sock) {
         this.socket = null;
         sock.destroy();
@@ -63,7 +63,7 @@ class DiscordPresence {
     });
   }
 
-  // Discord cerrado o reiniciado: se vuelve a intentar sin molestar.
+  // Discord closed or restarted: retry quietly.
   _retryLater() {
     if (this.stopped || !this.activity) return;
     clearTimeout(this.retryTimer);
@@ -103,7 +103,7 @@ class DiscordPresence {
       details: a.details,
       state: a.state || undefined,
       timestamps: { start: a.start },
-      // Imagen del preajuste (enlace público) con el ícono de OpenCapture en la esquina.
+      // Preset image (public link) with the OpenCapture icon in the corner.
       assets: a.image ? {
         large_image: a.image,
         large_text: a.details,

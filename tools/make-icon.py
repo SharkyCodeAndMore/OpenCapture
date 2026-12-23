@@ -1,19 +1,19 @@
-"""Dibuja el ícono de OpenCapture: cuadro rojo redondeado, esquinas de visor y punto de grabación.
+"""Draws the OpenCapture icon: rounded red square, viewfinder corners and a record dot.
 
-Uso: py tools/make-icon.py   (requiere Pillow)
-Genera build/icon.png (1024), build/icon.ico (Windows), src/assets/icon.png (ventana)
-y build/icon-discord.png (cuadrado completo para el portal de Discord).
+Usage: py tools/make-icon.py   (needs Pillow)
+Creates build/icon.png (1024), build/icon.ico (Windows), src/assets/icon.png (window)
+and build/icon-discord.png (full square for the Discord portal).
 """
 import os
 from PIL import Image, ImageDraw
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-S = 4096  # se dibuja grande y se reduce para que los bordes queden suaves
+S = 4096  # drawn large and scaled down so the edges stay smooth
 TOP, BOTTOM = (255, 84, 98), (196, 24, 48)
 
 
 def draw(full=False):
-    # Fondo: degradado vertical recortado en un cuadro con esquinas redondeadas.
+    # Background: vertical gradient clipped to a square with rounded corners.
     grad = Image.new('RGB', (1, S))
     for y in range(S):
         t = y / (S - 1)
@@ -28,7 +28,7 @@ def draw(full=False):
     d = ImageDraw.Draw(img)
     white = (255, 255, 255, 255)
 
-    # Esquinas de visor (cuatro "L" con puntas redondeadas).
+    # Viewfinder corners (four "L" shapes with rounded ends).
     inset, arm, w = round(S * 0.25), round(S * 0.15), round(S * 0.055)
     a, b = inset, S - inset
     r = w // 2
@@ -39,7 +39,7 @@ def draw(full=False):
         for px, py in ((cx, cy), (cx + dx * arm, cy), (cx, cy + dy * arm)):
             d.ellipse((px - r, py - r, px + r, py + r), fill=white)
 
-    # Punto de grabación al centro.
+    # Record dot in the middle.
     c, rr = S // 2, round(S * 0.12)
     d.ellipse((c - rr, c - rr, c + rr, c + rr), fill=white)
     return img
@@ -52,6 +52,6 @@ big.save(os.path.join(root, 'build', 'icon.png'))
 img.resize((256, 256), Image.LANCZOS).save(os.path.join(root, 'src', 'assets', 'icon.png'))
 for ico in (os.path.join(root, 'build', 'icon.ico'), os.path.join(root, 'src', 'assets', 'icon.ico')):
     big.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-# Para Discord: cuadrado completo, Discord le redondea las esquinas.
+# For Discord: full square, Discord rounds the corners.
 draw(full=True).resize((1024, 1024), Image.LANCZOS).convert('RGB').save(os.path.join(root, 'build', 'icon-discord.png'))
 print('listo')

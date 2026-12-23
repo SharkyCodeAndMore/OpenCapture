@@ -1,8 +1,8 @@
-"""Genera src/assets/icons.woff2 con solo los iconos de Material Symbols que usa la app.
+"""Creates src/assets/icons.woff2 with only the Material Symbols icons the app uses.
 
-Uso (requiere: pip install fonttools brotli):
+Usage (needs: pip install fonttools brotli):
     py tools/subset-icons.py
-Al agregar un icono nuevo a la interfaz, añade su nombre a ICONS y vuelve a correrlo.
+When you add a new icon to the interface, add its name to ICONS and run it again.
 """
 import os
 import sys
@@ -18,7 +18,7 @@ ICONS = [
     "close", "restart_alt", "info", "error",
     "compare", "save", "delete", "edit",
     "grid_view", "add", "image", "check", "palette", "add_link", "link_off", "school", "content_copy", "open_in_new", "close", "download", "upload", "refresh",
-    # Íconos para elegir en los preajustes (SYMBOLS en renderer.js)
+    # Icons to choose from in presets (SYMBOLS in renderer.js)
     "sports_esports", "videogame_asset", "stadia_controller", "swords", "star", "favorite",
     "bolt", "local_fire_department", "rocket_launch", "pets", "castle", "landscape",
     "nightlight", "light_mode", "music_note", "tv",
@@ -33,7 +33,7 @@ by_glyph = {glyph: chr(code) for code, glyph in font.getBestCmap().items()}
 wanted = set(ICONS)
 glyphs, found = set(), set()
 
-# Cada icono es una ligadura: se busca la que corresponde al nombre escrito.
+# Each icon is a ligature: find the one that matches the written name.
 for lookup in font["GSUB"].table.LookupList.Lookup:
     for st in lookup.SubTable:
         if st.LookupType == 7:

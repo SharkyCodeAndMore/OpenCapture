@@ -1,5 +1,5 @@
-// Corrección de color en la tarjeta gráfica (WebGL2).
-// Cuando todos los ajustes están en cero no hace nada: se ve el video directo, sin costo ni latencia extra.
+// Color correction on the graphics card (WebGL2).
+// With every setting at zero it does nothing: the video shows directly, with no extra cost or latency.
 (() => {
   const VERTEX = `#version 300 es
 in vec2 p;
@@ -14,29 +14,29 @@ precision highp float;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D tex;
-uniform int range;      // 0 sin cambio, 1 limitado a completo, 2 completo a limitado
-uniform vec3 balance;   // temperatura y matiz
-uniform float exposure; // multiplicador en luz lineal
+uniform int range;      // 0 no change, 1 limited to full, 2 full to limited
+uniform vec3 balance;   // temperature and tint
+uniform float exposure; // multiplier in linear light
 uniform float shadows, midtones, highlights, contrast, vibrance, saturation;
 const vec3 W = vec3(0.2126, 0.7152, 0.0722);
 
 void main() {
   vec3 c = texture(tex, uv).rgb;
 
-  // Rango de la señal (16-235 contra 0-255).
+  // Signal range (16-235 versus 0-255).
   if (range == 1) c = (c - 16.0 / 255.0) * (255.0 / 219.0);
   else if (range == 2) c = c * (219.0 / 255.0) + 16.0 / 255.0;
   c = clamp(c, 0.0, 1.0);
 
-  // Balance de blancos y exposición en luz lineal, como en una cámara.
+  // White balance and exposure in linear light, like a camera.
   vec3 lin = pow(c, vec3(2.2)) * balance * exposure;
   c = pow(clamp(lin, 0.0, 1.0), vec3(1.0 / 2.2));
 
-  // Luz por zonas sobre la luminancia; el color se escala para no cambiar el tono.
+  // Light by zones on the luminance; color is scaled so the hue doesn't change.
   float l = dot(c, W);
-  float n = pow(max(l, 0.0), exp2(-midtones));          // medios tonos: el negro y el blanco no se mueven
-  n += shadows * 1.5 * n * pow(1.0 - n, 3.0);           // sombras: actúa sobre todo en lo oscuro
-  n += highlights * 1.5 * (1.0 - n) * pow(n, 3.0);      // altas luces: actúa sobre todo en lo claro
+  float n = pow(max(l, 0.0), exp2(-midtones));          // midtones: black and white stay put
+  n += shadows * 1.5 * n * pow(1.0 - n, 3.0);           // shadows: acts mostly on dark areas
+  n += highlights * 1.5 * (1.0 - n) * pow(n, 3.0);      // highlights: acts mostly on bright areas
   n = clamp(n, 0.0, 1.0);
   if (contrast > 0.0) n = mix(n, n * n * (3.0 - 2.0 * n), contrast);
   else n = mix(n, 0.5, -contrast * 0.5);
@@ -44,7 +44,7 @@ void main() {
   float top = max(c.r, max(c.g, c.b));
   if (top > 1.0) c = mix(vec3(n), c, (1.0 - n) / max(top - n, 1e-4));
 
-  // Intensidad (sube más lo apagado) y saturación.
+  // Vibrance (boosts dull colors more) and saturation.
   float lum = dot(c, W);
   float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
   c = mix(vec3(lum), c, saturation * (1.0 + vibrance * (1.0 - chroma)));
@@ -114,7 +114,7 @@ void main() {
       }
     }
 
-    // p: valores de los controles (-100 a 100; exposición en centésimas de paso).
+    // p: control values (-100 to 100; exposure in hundredths of a stop).
     set(p) {
       this.params = { ...NEUTRAL, ...p };
       if (this.supported) {
@@ -135,7 +135,7 @@ void main() {
       this._update();
     }
 
-    // Mientras se compara, se ve la señal original.
+    // While comparing, the original signal shows.
     setBypass(on) {
       this.bypass = !!on;
       this._update();
@@ -164,7 +164,7 @@ void main() {
       else requestAnimationFrame(step);
     }
 
-    // Dibuja el cuadro actual del video con la corrección aplicada.
+    // Draws the current video frame with the correction applied.
     render() {
       const v = this.video, gl = this.gl;
       if (!this.supported || !v.videoWidth) return false;

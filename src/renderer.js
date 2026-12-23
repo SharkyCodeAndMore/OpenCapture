@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-// Idioma: lo elige el usuario en Ajustes o sale del sistema (español, inglés o francés).
+// Language: chosen by the user in Settings or taken from the system (Spanish, English or French).
 const LANG_KEY = 'oc-lang';
 const langPref = new URLSearchParams(location.search).get('lang') || localStorage.getItem(LANG_KEY) || '';
 I18N.setLang(I18N.resolve(langPref, navigator.language));
@@ -9,28 +9,28 @@ window.api.setLang(I18N.getLang());
 
 const DEFAULTS = {
   videoDeviceId: '',
-  audioDeviceId: '', // '' = automático, 'none' = sin audio
+  audioDeviceId: '', // '' = automatic, 'none' = no audio
   resolution: '1920x1080',
   fps: 60,
   volume: 100,
   muted: false,
   quality: 1,
   color: { ...COLOR_NEUTRAL },
-  presetLabel: 'Original', // lo que se muestra en Discord
-  gameName: '', // último preajuste elegido: OpenClips lo usa como nombre del juego
+  presetLabel: 'Original', // what Discord shows
+  gameName: '', // last chosen preset: OpenClips uses it as the game name
   presetId: '',
   discord: true,
 };
 
 let settings = { ...DEFAULTS, color: { ...COLOR_NEUTRAL } };
-// Cada ventana (1, 2, 3...) guarda sus propios ajustes y usa su propia capturadora.
+// Each window (1, 2, 3...) keeps its own settings and uses its own capture card.
 const SLOT = Number(new URLSearchParams(location.search).get('slot')) || 1;
 const SETTINGS_KEY = SLOT === 1 ? 'sv-settings' : `sv-settings-${SLOT}`;
 const FILE_TAG = SLOT === 1 ? '' : ` (ventana ${SLOT})`;
 if (SLOT > 1) document.title = `OpenCapture ${SLOT}`;
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch {}
 settings.color = { ...COLOR_NEUTRAL, ...settings.color };
-// Los controles de la versión 0.3 (brillo, contraste y saturación en %) pasan a los nuevos.
+// The 0.3 controls (brightness, contrast and saturation in %) move to the new ones.
 if ('brightness' in settings || 'saturation' in settings || 'contrast' in settings) {
   const clampPct = (v) => Math.max(-100, Math.min(100, Math.round(v)));
   if (settings.brightness && settings.brightness !== 100) settings.color.exposure = Math.round(Math.log2(settings.brightness / 100) * 100);
@@ -56,7 +56,7 @@ let recStartedAt = 0;
 let recTimer = null;
 let busy = Promise.resolve();
 
-// ---------- Utilidades ----------
+// ---------- Utilities ----------
 
 function toast(text, icon = 'info', isError = false) {
   const el = document.createElement('div');
@@ -79,7 +79,7 @@ function stamp() {
 
 function setIcon(btn, name) { btn.querySelector('.material-symbols-outlined').textContent = name; }
 
-// Encola operaciones que tocan los dispositivos para que no se pisen.
+// Queues operations that touch the devices so they don't step on each other.
 function queue(fn) {
   busy = busy.then(fn).catch((err) => { console.error(err); toast(err.message || String(err), 'error', true); });
   return busy;
@@ -90,7 +90,7 @@ const liveTrack = (stream, kind) => {
   return t && t.readyState === 'live' ? t : null;
 };
 
-// ---------- Dispositivos ----------
+// ---------- Devices ----------
 
 async function listDevices() {
   let devices = await navigator.mediaDevices.enumerateDevices();
@@ -108,12 +108,12 @@ async function listDevices() {
   };
 }
 
-// Elige una capturadora que no esté usando otra ventana.
+// Picks a capture card that no other window is using.
 function pickVideo(list, taken) {
   const free = list.filter((d) => !taken.includes(d.deviceId));
   const found = free.find((d) => d.deviceId === settings.videoDeviceId)
     || free.find((d) => CAPTURE_HINT.test(d.label));
-  if (found || SLOT > 1) return found || null; // las ventanas extra no toman la webcam por su cuenta
+  if (found || SLOT > 1) return found || null; // extra windows don't grab the webcam on their own
   return free.find((d) => !/virtual/i.test(d.label)) || free[0] || null;
 }
 
@@ -122,7 +122,7 @@ function pickAudio(list, videoDevice) {
   const saved = list.find((d) => d.deviceId === settings.audioDeviceId);
   if (saved) return saved;
   if (!videoDevice) return null;
-  // El audio de la capturadora comparte grupo (mismo aparato USB) con el video.
+  // The capture card audio shares a group (same USB device) with the video.
   const name = videoDevice.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').trim();
   return list.find((d) => d.groupId && d.groupId === videoDevice.groupId)
     || list.find((d) => name && d.label.includes(name))
@@ -150,7 +150,7 @@ function showEmpty(title, text) {
   reportPresence();
 }
 
-// Estado en Discord: "OpenCapture" y debajo el preajuste; con almacenamiento conectado, también su imagen.
+// Discord status: "OpenCapture" with the preset below; with storage connected, its image too.
 let discordAvailable = true;
 let imagesConnected = false;
 let presenceSeq = 0;
@@ -158,11 +158,11 @@ async function reportPresence() {
   const seq = ++presenceSeq;
   const live = $('empty').classList.contains('hidden') && !!video.srcObject && !noSignal;
   let p = null;
-  try { p = findPreset(settings.presetId); } catch {} // todavía no se cargan los preajustes
+  try { p = findPreset(settings.presetId); } catch {} // presets aren't loaded yet
   let image = '', smallImage = '';
   if (settings.discord && imagesConnected && p) {
     [image, smallImage] = await Promise.all([presetImageUrl(p), appIconUrl()]);
-    if (seq !== presenceSeq) return; // llegó un cambio más nuevo mientras se subía
+    if (seq !== presenceSeq) return; // a newer change arrived while uploading
   }
   const audio = (liveTrack(audioStream, 'audio') || {}).label || '';
   window.api.setPresence({ enabled: settings.discord, live, label: settings.presetLabel, game: settings.gameName, audio, image, smallImage })
@@ -170,7 +170,7 @@ async function reportPresence() {
     .catch(() => {});
 }
 
-// Imagen del preajuste para Discord: su imagen o su ícono con color, en PNG de 256 px.
+// Preset image for Discord: its image or its icon with color, as a 256 px PNG.
 const imageUrlCache = new Map();
 async function presetImageUrl(p) {
   const key = JSON.stringify(p.icon);
@@ -232,7 +232,7 @@ function setPresetLabel(label) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Mientras la capturadora esté ocupada se vuelve a intentar sola cada pocos segundos.
+// While the capture card is busy, it retries on its own every few seconds.
 let retryTimer = null;
 function scheduleRetry() {
   clearTimeout(retryTimer);
@@ -280,8 +280,8 @@ async function openVideo(devices) {
   };
   const busy = (err) => err.name === 'NotReadableError' || err.name === 'AbortError';
   try {
-    // Windows tarda un momento en soltar la capturadora (al cambiar ajustes o cuando la consola
-    // se duerme y despierta): antes de darla por ocupada se reintenta unas veces.
+    // Windows takes a moment to release the capture card (when changing settings or when the console
+    // sleeps and wakes up): it retries a few times before treating it as busy.
     for (let attempt = 0; ; attempt++) {
       try {
         videoStream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -289,7 +289,7 @@ async function openVideo(devices) {
       } catch (err) {
         if (!busy(err)) throw err;
         if (attempt === 3) {
-          // Sigue ocupada: se cierran restos de OpenCapture y se busca qué programa la tiene.
+          // Still busy: close OpenCapture leftovers and find which program has it.
           const diag = await window.api.diagnoseDevice();
           if (!diag.killed) { err.apps = diag.apps; throw err; }
           await sleep(800);
@@ -316,8 +316,8 @@ async function openVideo(devices) {
 
   const track = videoStream.getVideoTracks()[0];
   track.contentHint = 'motion';
-  // Se desconectó la capturadora o se apagó la consola: si se estaba grabando, lo grabado se guarda
-  // y se sigue grabando en un archivo nuevo cuando vuelva la señal.
+  // The capture card disconnected or the console turned off: if recording, what was recorded is saved
+  // and recording continues in a new file when the signal returns.
   track.onended = () => queue(async () => {
     if (recorder.recording) {
       resumeRec = true;
@@ -382,20 +382,20 @@ async function openAudio(devices, videoDevice) {
   if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   sourceNode = audioCtx.createMediaStreamSource(audioStream);
   sourceNode.connect(gainNode);
-  // Medidor aparte del volumen: aunque esté silenciado en la app, se sabe si la consola manda sonido.
+  // Meter separate from the volume: even when muted in the app, we know if the console sends sound.
   if (!analyser) { analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048; }
   sourceNode.connect(analyser);
   applyVolume();
-  reportPresence(); // estado.json lleva el dispositivo de audio para OpenClips
+  reportPresence(); // estado.json carries the audio device for OpenClips
 }
 
-// ---------- Consola apagada ----------
-// Con la consola apagada o en reposo, la capturadora manda su propia imagen fija de "No Signal".
-// Dos formas de reconocerla (solo cambia "live" en estado.json para OpenClips y el estado de Discord):
-//  1. Pantalla conocida (src/assets/no-signal): fondo negro con el letrero al centro, quieta y en
-//     silencio por 2 s. Una pantalla negra de carga no tiene ese letrero, así que no se confunde.
-//  2. Otras capturadoras: imagen completamente quieta y silencio digital por 20 s seguidos.
-// En cuanto algo se mueve o suena, vuelve a contar como señal.
+// ---------- Console off ----------
+// With the console off or asleep, the capture card sends its own still "No Signal" picture.
+// Two ways to recognize it (it only changes "live" in estado.json for OpenClips and the Discord status):
+//  1. Known screen (src/assets/no-signal): black background with the label in the middle, still and
+//     silent for 2 s. A black loading screen doesn't have that label, so it isn't mistaken for it.
+//  2. Other capture cards: a completely still picture and digital silence for 20 s in a row.
+// As soon as anything moves or makes a sound, it counts as signal again.
 let analyser = null;
 let noSignal = false;
 const KNOWN_MS = 2000;
@@ -405,7 +405,7 @@ const signalCheck = { prev: null, since: 0 };
 const probe = document.createElement('canvas');
 probe.width = 64; probe.height = 36;
 const probeCtx = probe.getContext('2d', { willReadFrequently: true });
-// Recorte del centro de la imagen, donde va el letrero, con más detalle.
+// Crop of the center of the picture, where the label is, in more detail.
 const center = document.createElement('canvas');
 center.width = 96; center.height = 36;
 const centerCtx = center.getContext('2d', { willReadFrequently: true });
@@ -418,7 +418,7 @@ function lumaOf(ctx, w, h) {
   for (let i = 0, j = 0; i < px.length; i += 4, j++) out[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
   return out;
 }
-// Toma una imagen (video o referencia) y devuelve la luminancia general y la del centro.
+// Takes a picture (video or reference) and returns the overall and center luminance.
 function readFrame(src, w, h) {
   probeCtx.drawImage(src, 0, 0, 64, 36);
   centerCtx.drawImage(src, w * 0.4, h * 0.42, w * 0.2, h * 0.18, 0, 0, 96, 36);
@@ -430,7 +430,7 @@ for (const url of NO_SIGNAL_SCREENS) {
   img.src = url;
 }
 
-// Parecido entre dos imágenes (correlación de -1 a 1). Una imagen lisa no se parece a nada.
+// Similarity between two pictures (correlation from -1 to 1). A flat picture resembles nothing.
 function similarity(a, b) {
   let ma = 0, mb = 0;
   for (let i = 0; i < a.length; i++) { ma += a[i]; mb += b[i]; }
@@ -442,12 +442,12 @@ function similarity(a, b) {
   }
   return aa < 1e-3 || bb < 1e-3 ? 0 : ab / Math.sqrt(aa * bb);
 }
-// ¿Es la pantalla de "No Signal" conocida? Fondo casi todo negro fuera del centro y el letrero igual.
+// Is it the known "No Signal" screen? Almost all black outside the center, and the same label.
 function isKnownNoSignal(frame, screens = noSignalScreens) {
   let bright = 0, outside = 0;
   for (let y = 0; y < 36; y++) {
     for (let x = 0; x < 64; x++) {
-      if (x >= 24 && x < 40 && y >= 14 && y < 23) continue; // zona del letrero
+      if (x >= 24 && x < 40 && y >= 14 && y < 23) continue; // label area
       outside++;
       if (frame.luma[y * 64 + x] > 30) bright++;
     }
@@ -456,7 +456,7 @@ function isKnownNoSignal(frame, screens = noSignalScreens) {
   return screens.some((ref) => similarity(frame.center, ref) > 0.8);
 }
 
-// Paso puro (para probarlo): recibe la luminancia, el pico de audio y si se parece a la pantalla conocida.
+// Pure step (so it can be tested): takes the luminance, the audio peak, and whether it looks like the known screen.
 function stepSignal(state, luma, peak, now, known = false) {
   let still = false;
   if (state.prev && state.prev.length === luma.length) {
@@ -495,7 +495,7 @@ function setNoSignal(v) {
 }
 setInterval(sampleSignal, 500);
 
-let resumeRec = false; // la grabación se cortó por falta de señal: se reanuda al volver
+let resumeRec = false; // the recording stopped for lack of signal: it resumes when it returns
 async function restart() {
   if (recorder.recording) await stopRecording();
   await recorder.stop();
@@ -509,7 +509,7 @@ async function restart() {
   }
 }
 
-// ---------- Volumen ----------
+// ---------- Volume ----------
 
 function applyVolume() {
   const silent = settings.muted || settings.volume === 0;
@@ -532,7 +532,7 @@ function toggleMute() {
   applyVolume();
 }
 
-// ---------- Grabación, capturas y clips (OpenClips) ----------
+// ---------- Recording, screenshots and clips (OpenClips) ----------
 
 function updateIndicators() {
   $('recBtn').classList.toggle('active', recorder.recording);
@@ -545,7 +545,7 @@ function updateIndicators() {
     : t('El codificador se enciende solo mientras grabas.');
 }
 
-// Enciende o apaga el codificador según haga falta (solo al grabar).
+// Turns the encoder on or off as needed (only while recording).
 async function syncRecorder() {
   const vTrack = liveTrack(videoStream, 'video');
   const wanted = !!vTrack && recorder.recording;
@@ -565,8 +565,8 @@ recorder.onError = (err) => queue(async () => {
   updateIndicators();
 });
 
-// Los clips los guarda OpenClips: aquí solo se le pide. OpenClips avisa por su cuenta,
-// así no aparece un aviso de OpenCapture dentro del siguiente clip.
+// OpenClips saves the clips: here we only ask for one. OpenClips shows its own notice,
+// so an OpenCapture notice doesn't end up inside the next clip.
 async function saveClip() {
   const r = await window.api.openClipsSave();
   if (r === 'missing') {
@@ -595,8 +595,8 @@ async function refreshOpenClips() {
 $('openClipsOpen').onclick = async () => { await window.api.openClipsOpen(); setTimeout(refreshOpenClips, 2500); };
 $('openClipsGet').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips/releases/latest');
 
-const MIN_FREE_START = 2 * 2 ** 30; // no empezar a grabar con menos de 2 GB libres
-const MIN_FREE_KEEP = 400 * 2 ** 20; // detener antes de llenar el disco
+const MIN_FREE_START = 2 * 2 ** 30; // don't start recording with less than 2 GB free
+const MIN_FREE_KEEP = 400 * 2 ** 20; // stop before the disk fills up
 let spaceTimer = null;
 
 async function startRecording(quiet = false) {
@@ -637,7 +637,7 @@ async function startRecording(quiet = false) {
   return file;
 }
 
-// No se pudo escribir (disco lleno, se desconectó la unidad...): se detiene y se conserva lo escrito.
+// Couldn't write (disk full, drive disconnected...): stop and keep what was written.
 recorder.onWriteError = (err) => queue(async () => {
   if (!recorder.recording) return;
   await stopRecording();
@@ -646,7 +646,7 @@ recorder.onWriteError = (err) => queue(async () => {
     : 'No se pudo seguir escribiendo la grabación: se guardó hasta donde alcanzó.', 'error', true);
 });
 
-// La grabación ya quedó lista en disco (se convierte a MP4 normal al terminar).
+// The recording is now on disk (it becomes a regular MP4 when it ends).
 const recEvents = [];
 window.api.onRecFinished((r) => {
   recEvents.push(r);
@@ -659,7 +659,7 @@ window.api.onRecFinished((r) => {
 async function stopRecording() {
   clearInterval(recTimer);
   clearInterval(spaceTimer);
-  const result = await recorder.stopRecording(); // el aviso llega con rec-finished, ya preparada
+  const result = await recorder.stopRecording(); // the notice comes with rec-finished, once it's prepared
   await syncRecorder();
   return result;
 }
@@ -673,7 +673,7 @@ async function screenshot() {
   if (!video.videoWidth) return toast('No hay imagen que capturar', 'videocam_off');
   let blob;
   if (colorView.active && colorView.render()) {
-    // Con corrección de color: se guarda tal como se ve (se toma justo después de dibujar).
+    // With color correction: saved as it looks (taken right after drawing).
     blob = await new Promise((r) => $('colorView').toBlob(r, 'image/png'));
   } else {
     const canvas = document.createElement('canvas');
@@ -688,7 +688,7 @@ async function screenshot() {
   return file;
 }
 
-// ---------- Interfaz ----------
+// ---------- Interface ----------
 
 const panel = $('settings');
 const help = $('help');
@@ -727,7 +727,7 @@ $('aboutRepo').onclick = () => window.api.openLink('https://github.com/SharkyCod
 $('aboutIssues').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenCapture/issues');
 $('aboutLicense').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenCapture/blob/main/LICENSE');
 $('aboutOpenClips').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips');
-// El idioma es el mismo para todas las ventanas; al cambiarlo se recargan.
+// The language is the same for every window; changing it reloads them.
 $('language').value = langPref;
 $('language').onchange = (e) => {
   const value = e.target.value;
@@ -771,7 +771,7 @@ bindSetting('quality', 'quality', Number, () => queue(async () => {
   await syncRecorder();
 }));
 
-// ---------- Imagen: color y luz ----------
+// ---------- Picture: color and light ----------
 
 const signed = (v) => (v > 0 ? '+' : '') + v;
 const SLIDERS = {
@@ -790,8 +790,8 @@ const SLIDERS = {
   ],
 };
 
-// Preajustes del usuario: nombre, ajustes de color e ícono (imagen propia o símbolo con color).
-// Se comparten entre todas las ventanas.
+// User presets: name, color settings and icon (own image or symbol with color).
+// Shared by all windows.
 const PRESET_KEY = 'sv-color-presets';
 const SYMBOLS = [
   'sports_esports', 'videogame_asset', 'stadia_controller', 'swords', 'star', 'favorite',
@@ -805,7 +805,7 @@ let presets = [];
 function loadPresets() {
   try {
     const raw = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]');
-    // La 0.4 guardaba { nombre: ajustes }: se convierten a la lista nueva con un ícono por defecto.
+    // 0.4 stored { name: settings }: converted to the new list with a default icon.
     presets = Array.isArray(raw) ? raw : Object.entries(raw).map(([name, color], i) => ({
       id: newId() + i, name, color, icon: { symbol: SYMBOLS[0], bg: SWATCHES[i % SWATCHES.length] },
     }));
@@ -822,7 +822,7 @@ function savePresets() {
 }
 const findPreset = (id) => presets.find((p) => p.id === id);
 loadPresets();
-// Versiones anteriores no guardaban el nombre del juego: se toma del preajuste elegido.
+// Older versions didn't store the game name: take it from the chosen preset.
 if (!settings.gameName && findPreset(settings.presetId)) settings.gameName = findPreset(settings.presetId).name;
 
 const sliderInputs = {};
@@ -860,7 +860,7 @@ function applyColor() {
   colorView.set(c);
 }
 
-// Se movió un control: ya no es el preajuste elegido.
+// A control moved: it's no longer the chosen preset.
 function leavePreset() {
   settings.presetId = '';
   $('presetSelect').value = '';
@@ -898,7 +898,7 @@ $('presetSelect').onchange = (e) => {
   if (p) applyPreset(p);
   else $('presetDelete').disabled = true;
 };
-// Guardar desde Ajustes: con el mismo nombre se actualiza el preajuste (conserva su ícono).
+// Saving from Settings: the same name updates the preset (keeping its icon).
 $('presetSave').onclick = () => {
   const name = $('presetName').value.trim();
   if (!name) { $('presetName').focus(); return toast('Escribe un nombre para el preajuste', 'edit'); }
@@ -937,7 +937,7 @@ function deletePreset(p) {
   toast(`Preajuste "${p.name}" borrado`, 'delete');
 }
 
-// Botones de borrar: el primer clic pide confirmación y el segundo borra.
+// Delete buttons: the first click asks for confirmation and the second deletes.
 function confirmClick(btn, action) {
   if (btn.dataset.armed) {
     delete btn.dataset.armed;
@@ -952,7 +952,7 @@ function confirmClick(btn, action) {
   setTimeout(() => { delete btn.dataset.armed; btn.classList.remove('armed'); btn.title = btn.dataset.label; }, 3000);
 }
 
-// ---------- Galería de preajustes ----------
+// ---------- Preset gallery ----------
 
 const gallery = $('gallery');
 let galleryIndex = 0;
@@ -1059,9 +1059,9 @@ $('galleryClose').onclick = closeGallery;
 $('galleryEdit').onclick = () => presets[galleryIndex] && openEditor(presets[galleryIndex]);
 $('openGallery').onclick = openGallery;
 
-// ---------- Editor de nombre e ícono ----------
+// ---------- Name and icon editor ----------
 
-let editing = null; // preajuste que se edita (null = nuevo)
+let editing = null; // preset being edited (null = new)
 let draftIcon = null;
 
 function openEditor(p) {
@@ -1108,7 +1108,7 @@ function renderEditorIcon() {
   $('editorClearImage').classList.toggle('hidden', !draftIcon.image);
 }
 
-// Imagen propia: se recorta cuadrada al centro y se reduce a 256 px.
+// Own image: cropped to a centered square and scaled down to 256 px.
 $('editorImage').onclick = () => $('editorFile').click();
 $('editorFile').onchange = async (e) => {
   const file = e.target.files[0];
@@ -1165,7 +1165,7 @@ $('editorDelete').onclick = () => {
 $('editorCancel').onclick = closeEditor;
 $('editorName').onkeydown = (e) => { if (e.key === 'Enter') $('editorSave').click(); };
 
-// Si otra ventana cambia los preajustes, se recargan aquí.
+// If another window changes the presets, reload them here.
 window.addEventListener('storage', (e) => {
   if (e.key !== PRESET_KEY) return;
   loadPresets();
@@ -1173,7 +1173,7 @@ window.addEventListener('storage', (e) => {
   if (galleryOpen()) renderGallery();
 });
 
-// Comparar: mientras se mantiene, se ve la señal original.
+// Compare: while held, the original signal shows.
 function setCompare(on) {
   colorView.setBypass(on);
   $('origPill').classList.toggle('hidden', !on);
@@ -1188,7 +1188,7 @@ if (!colorView.supported) {
   $('colorControls').classList.add('hidden');
   $('colorUnsupported').classList.remove('hidden');
 }
-// Al abrir, se vuelve a marcar el preajuste que estaba elegido (también si venía de la 0.4, por nombre).
+// On launch, mark the preset that was chosen again (also when coming from 0.4, by name).
 {
   const same = (p) => Object.keys(COLOR_NEUTRAL).every((k) => (p.color[k] || 0) === (settings.color[k] || 0));
   let p = findPreset(settings.presetId);
@@ -1214,8 +1214,8 @@ $('imagesDisconnect').onclick = () => confirmClick($('imagesDisconnect'), async 
 });
 refreshImagesStatus().then(reportPresence);
 
-// ---------- Actualizaciones ----------
-// Aviso con botones, abajo a la derecha. Se queda hasta que el usuario elige.
+// ---------- Updates ----------
+// Notice with buttons, bottom right. It stays until the user picks an option.
 function showBanner({ icon, title, text, actions }) {
   $('bannerIcon').textContent = icon;
   $('bannerTitle').textContent = title;
@@ -1274,7 +1274,7 @@ function showUpdate(u) {
 window.api.onUpdate(showUpdate);
 $('updateCheck').onclick = async () => showUpdate(await window.api.updateCheck());
 $('updateInstall').onclick = installUpdate;
-// Primera apertura después de actualizar.
+// First launch after updating.
 window.api.justUpdated().then((u) => {
   if (!u) return;
   showBanner({
@@ -1288,7 +1288,7 @@ window.api.justUpdated().then((u) => {
   });
 });
 
-// ---------- Respaldo de preajustes ----------
+// ---------- Preset backup ----------
 const HEX = /^#[0-9a-f]{6}$/i;
 function cleanPreset(p) {
   if (!p || typeof p.name !== 'string' || !p.name.trim()) return null;
@@ -1336,7 +1336,7 @@ $('presetsImport').onclick = async () => {
   toast(t('Preajustes importados: {list}', { list: parts.join(', ') }), 'upload');
 };
 
-// Tutorial para montar el almacenamiento de imágenes.
+// Tutorial for setting up the image storage.
 const tutorial = $('tutorial');
 $('imagesTutorial').onclick = () => toggle(tutorial, true);
 $('tutorialClose').onclick = () => toggle(tutorial, false);
@@ -1351,7 +1351,7 @@ $('discord').checked = settings.discord;
 $('discord').onchange = (e) => { e.target.blur(); settings.discord = e.target.checked; persist(); reportPresence(); };
 
 window.addEventListener('keydown', (e) => {
-  // Mientras se escribe un nombre de preajuste no se activan los atajos.
+  // Shortcuts don't fire while typing a preset name.
   if (e.target.tagName === 'INPUT' && e.target.type === 'text') {
     if (e.key === 'Escape') {
       if (!$('presetEditor').classList.contains('hidden')) closeEditor();
@@ -1405,7 +1405,7 @@ window.addEventListener('keydown', (e) => {
   action();
 });
 
-// Otra ventana soltó su capturadora: si esta ventana no tiene señal, intenta tomarla.
+// Another window released its capture card: if this window has no signal, try to take it.
 window.api.onDevicesChanged(() => queue(async () => {
   if (!liveTrack(videoStream, 'video')) await restart();
 }));
@@ -1416,7 +1416,7 @@ navigator.mediaDevices.addEventListener('devicechange', () => queue(async () => 
 
 window.addEventListener('beforeunload', () => { stopStream(videoStream); stopStream(audioStream); });
 
-// ---------- Arranque ----------
+// ---------- Startup ----------
 
 async function selftest() {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1425,7 +1425,7 @@ async function selftest() {
   applyColor();
   try {
     await wait(6000);
-    // Con SV_SELFTEST=busy la capturadora empieza ocupada por otro programa: se mide cuánto tarda en recuperarse sola.
+    // With SV_SELFTEST=busy the capture card starts busy in another program: measures how long it takes to recover on its own.
     if (appInfo.selftest === 'busy') {
       result.busyMessage = $('emptyTitle').textContent + ' | ' + $('emptyText').textContent;
       const t0 = Date.now();
@@ -1440,8 +1440,8 @@ async function selftest() {
     result.devices = (await navigator.mediaDevices.enumerateDevices()).map((d) => d.kind + ': ' + d.label);
     result.encoder = { video: recorder.vInfo, audio: recorder.aInfo, buffered: recorder.bufferedSeconds() };
     result.openClips = await window.api.openClipsStatus();
-    // Consola apagada: la pantalla conocida se reconoce en 2 s; una pantalla negra o con otro letrero
-    // necesita 20 s quieta y en silencio; con música o movimiento nunca cuenta.
+    // Console off: the known screen is recognized in 2 s; a black screen or one with another label
+    // needs 20 s still and silent; with music or movement it never counts.
     const runSignal = (makeLuma, peak, known, until = 5000) => {
       const st = { prev: null, since: 0 };
       let out = false;
@@ -1453,7 +1453,7 @@ async function selftest() {
     const loadImg = (url) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
     const ref = await loadImg('assets/no-signal/ugreen-25773.png');
     const refFrame = readFrame(ref, ref.naturalWidth, ref.naturalHeight);
-    // Pantalla negra con un letrero blanco distinto ("Cargando...") arriba a la izquierda.
+    // Black screen with a different white label ("Cargando...", Spanish for "Loading...").
     const other = document.createElement('canvas');
     other.width = 1920; other.height = 1080;
     const octx = other.getContext('2d');
@@ -1480,7 +1480,7 @@ async function selftest() {
     await startRecording();
     await wait(4000);
     if (appInfo.selftest === 'disconnect') {
-      // Simula que se desconecta la capturadora a media grabación.
+      // Simulates the capture card disconnecting mid-recording.
       const t = liveTrack(videoStream, 'video');
       t.dispatchEvent(new Event('ended'));
       await wait(500);
@@ -1490,17 +1490,17 @@ async function selftest() {
     }
     if (appInfo.selftest === 'crash') {
       await wait(3000);
-      window.api.selftestCrash(); // cierra la app de golpe, a media grabación
+      window.api.selftestCrash(); // kills the app suddenly, mid-recording
       await wait(60000);
     }
     result.recording = await stopRecording();
     const t0 = Date.now();
     while (Date.now() - t0 < 15000 && recEvents.filter((r) => !r.recovered).length < (appInfo.selftest === 'disconnect' ? 2 : 1)) await wait(200);
-    await wait(appInfo.selftest === 'fake' ? 4000 : 0); // da tiempo a que se recupere lo que quedó de una prueba anterior
+    await wait(appInfo.selftest === 'fake' ? 4000 : 0); // gives time to recover what was left from a previous test
     result.recEvents = recEvents.map((r) => ({ name: r.name, ok: r.ok, recovered: r.recovered, seconds: r.seconds, error: r.error }));
     result.screenshot = await screenshot();
 
-    // Corrección de color: se mide la luminancia media y la de los puntos más claros, antes y después.
+    // Color correction: measures the average luminance and that of the brightest points, before and after.
     const measure = (source) => {
       const c = document.createElement('canvas');
       c.width = 160; c.height = 90;
@@ -1539,7 +1539,7 @@ async function selftest() {
   if (appInfo.selftest === 'banner') offerUpdate('0.8.1');
   if (appInfo.selftest === 'updated') { openGallery(); result.updatedBanner = !$('banner').classList.contains('hidden') && $('bannerTitle').textContent; }
   if (['gallery', 'editor', 'tutorial'].includes(appInfo.selftest)) {
-    // Galería con dos preajustes de muestra (uno con ícono y otro con imagen generada).
+    // Gallery with sample presets (one with an icon and one with a generated image).
     const c = document.createElement('canvas');
     c.width = c.height = 256;
     const g = c.getContext('2d');
@@ -1558,17 +1558,17 @@ async function selftest() {
     if (appInfo.selftest === 'editor') openEditor(presets[0]);
     if (appInfo.selftest === 'tutorial') { closeGallery(); toggle(tutorial, true); }
     result.galleryTiles = $('galleryRow').children.length;
-    // El respaldo conserva los preajustes tal cual y rechaza datos raros.
+    // The backup keeps presets as they are and rejects odd data.
     result.backupRoundTrip = presets.every((p) => JSON.stringify(cleanPreset(JSON.parse(JSON.stringify(p)))) === JSON.stringify(p));
     result.backupRejects = [cleanPreset({}), cleanPreset({ name: 'x', icon: { image: 'javascript:alert(1)' } }).icon.symbol];
-    // Imagen que se mandaría a Discord para un preajuste con ícono de la lista.
+    // Image that would be sent to Discord for a preset with an icon from the list.
     const png = await presetImagePng(presets[0]);
     result.discordPng = await window.api.saveFile(FOLDERS.shots, 'discord-preajuste.png', new Uint8Array(await png.arrayBuffer()));
   } else if (!['about', 'banner', 'updated'].includes(appInfo.selftest)) {
     toggle(panel, true);
   }
   if (appInfo.selftest === 'fake') $('colorRange').closest('section').scrollIntoView();
-  // Idioma: textos sin traducir y restos en español (acentos) en inglés.
+  // Language: untranslated texts and Spanish leftovers (accents) in English.
   result.lang = I18N.getLang();
   result.i18nMissing = [...I18N.missing];
   if (result.lang === 'en') {

@@ -1,11 +1,11 @@
-// Convierte una grabación en MP4 fragmentado en un MP4 normal.
+// Turns a fragmented MP4 recording into a regular MP4.
 //
-// Mientras se graba, el archivo es un MP4 fragmentado: cada segundo queda completo en disco,
-// así que si la app o la PC se apagan de golpe, lo grabado hasta ese momento se conserva.
-// Muchos editores (por ejemplo DaVinci Resolve) prefieren un MP4 normal, así que al terminar
-// se reescribe con el índice completo. Corre en un hilo aparte para no trabar la app.
+// While recording, the file is a fragmented MP4: every second is complete on disk,
+// so if the app or the PC shuts down suddenly, everything recorded up to then is kept.
+// Many editors (for example DaVinci Resolve) prefer a regular MP4, so when it ends
+// it is rewritten with the full index. It runs in a separate thread so the app doesn't freeze.
 //
-// Si el archivo quedó cortado, se usa hasta el último fragmento completo.
+// If the file was cut off, it is used up to the last complete fragment.
 
 const { parentPort, workerData } = require('worker_threads');
 const fs = require('fs');
@@ -22,7 +22,7 @@ function readAt(fd, pos, len) {
   return done === len ? buf : buf.subarray(0, done);
 }
 
-// Recorre las cajas (boxes) de un búfer: [{ type, start, end, body }] donde body es el inicio del contenido.
+// Walks the boxes in a buffer: [{ type, start, end, body }] where body is where the content starts.
 function boxes(buf, start = 0, end = buf.length) {
   const out = [];
   let p = start;
@@ -46,7 +46,7 @@ function boxes(buf, start = 0, end = buf.length) {
 const child = (buf, box, type) => boxes(buf, box.body, box.end).find((b) => b.type === type);
 const children = (buf, box, type) => boxes(buf, box.body, box.end).filter((b) => b.type === type);
 
-// Cajas de primer nivel del archivo, leyendo solo sus encabezados.
+// Top-level boxes of the file, reading only their headers.
 function topLevel(fd, fileSize) {
   const list = [];
   let p = 0;
@@ -63,7 +63,7 @@ function topLevel(fd, fileSize) {
     } else if (size === 0) {
       size = fileSize - p;
     }
-    if (size < header || p + size > fileSize) break; // caja cortada: aquí termina lo utilizable
+    if (size < header || p + size > fileSize) break; // truncated box: the usable part ends here
     list.push({ type, start: p, size, header });
     p += size;
   }
@@ -99,7 +99,7 @@ function parseMoov(buf) {
   return tracks;
 }
 
-// Lista de muestras de un fragmento (moof) con su posición en el archivo.
+// Sample list of a fragment (moof) with its position in the file.
 function parseMoof(buf, moofPos, tracks, fileSize, out) {
   const moof = { start: 0, end: buf.length, body: 8 };
   for (const traf of children(buf, moof, 'traf')) {
@@ -137,7 +137,7 @@ function parseMoof(buf, moofPos, tracks, fileSize, out) {
         if (i === 0 && firstFlags !== null) sflags = firstFlags;
         let cto = 0;
         if (tf & 0x800) { cto = version === 1 ? buf.readInt32BE(q) : buf.readUInt32BE(q); q += 4; }
-        if (offset + size > fileSize) return false; // datos cortados
+        if (offset + size > fileSize) return false; // truncated data
         out.push({
           kind: t.kind,
           off: offset,

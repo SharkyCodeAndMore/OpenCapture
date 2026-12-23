@@ -1,12 +1,12 @@
-// Idiomas de OpenCapture. El texto original (español) es la clave; aquí van inglés y francés.
-// Se usa en la ventana (window.I18N) y en el proceso principal (require('./i18n')).
-// Para agregar un texto: escríbelo en español en el código con t('...') y añade aquí su fila.
+// OpenCapture languages. The original text (Spanish) is the key; English and French go here.
+// Used in the window (window.I18N) and in the main process (require('./i18n')).
+// To add a text: write it in Spanish in the code with t('...') and add its row here.
 (function (root) {
   const LANGS = ['es', 'en', 'fr'];
 
-  // [español, inglés, francés]. {nombre} se reemplaza con el valor que se pasa a t().
+  // [Spanish, English, French]. {name} is replaced with the value passed to t().
   const ROWS = [
-    // Pantalla sin capturadora
+    // No capture card screen
     ['No se detecta la capturadora', 'Capture card not detected', 'Carte d\'acquisition introuvable'],
     ['Conecta la capturadora por USB y la consola por HDMI. Se reconecta sola.', 'Connect the capture card by USB and the console by HDMI. It reconnects on its own.', 'Branchez la carte d\'acquisition en USB et la console en HDMI. La connexion se rétablit toute seule.'],
     ['Reintentar', 'Retry', 'Réessayer'],
@@ -19,7 +19,7 @@
     ['Cámara de Windows', 'Windows Camera', 'Caméra Windows'],
     ['Switch Viewer (versión vieja de esta app)', 'Switch Viewer (old version of this app)', 'Switch Viewer (ancienne version de cette app)'],
 
-    // Barra
+    // Toolbar
     ['Original', 'Original', 'Original'],
     ['Ajuste personalizado', 'Custom adjustment', 'Réglage personnalisé'],
     ['Silenciar (M)', 'Mute (M)', 'Couper le son (M)'],
@@ -34,7 +34,7 @@
     ['Ajustes (A)', 'Settings (A)', 'Paramètres (A)'],
     ['Pantalla completa (F o F11)', 'Full screen (F or F11)', 'Plein écran (F ou F11)'],
 
-    // Ajustes: entrada
+    // Settings: input
     ['Ajustes', 'Settings', 'Paramètres'],
     ['Entrada', 'Input', 'Entrée'],
     ['Capturadora de video', 'Video capture card', 'Carte d\'acquisition vidéo'],
@@ -50,7 +50,7 @@
     ['Máximo de esta capturadora: {w} x {h} a {fps} fps.', 'This capture card\'s maximum: {w} x {h} at {fps} fps.', 'Maximum de cette carte : {w} x {h} à {fps} i/s.'],
     ['No se pudo abrir el audio de la capturadora', 'Couldn\'t open the capture card\'s audio', 'Impossible d\'ouvrir l\'audio de la carte d\'acquisition'],
 
-    // Ajustes: imagen
+    // Settings: picture
     ['Imagen', 'Picture', 'Image'],
     ['Este equipo no permite corregir el color en la tarjeta gráfica.', 'This computer can\'t correct color on the graphics card.', 'Cet ordinateur ne permet pas de corriger les couleurs sur la carte graphique.'],
     ['Rango de la señal', 'Signal range', 'Plage du signal'],
@@ -91,7 +91,7 @@
     ['Escribe un nombre para el preajuste', 'Type a name for the preset', 'Saisissez un nom pour le préréglage'],
     ['Clic otra vez para borrar', 'Click again to delete', 'Cliquez à nouveau pour supprimer'],
 
-    // Ajustes: clips (OpenClips)
+    // Settings: clips (OpenClips)
     ['Clips', 'Clips', 'Clips'],
     ['Los clips los guarda <b>OpenClips</b>, otra app gratuita: graba en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste.', 'Clips are saved by <b>OpenClips</b>, another free app: it records in the background, separates the audio and saves each game in its own folder named after the preset.', 'Les clips sont enregistrés par <b>OpenClips</b>, une autre app gratuite : elle enregistre en arrière-plan, sépare l\'audio et range chaque jeu dans son dossier au nom du préréglage.'],
     ['Abrir OpenClips', 'Open OpenClips', 'Ouvrir OpenClips'],
@@ -105,7 +105,7 @@
     ['Actualiza OpenClips a la versión 0.4.0 o posterior para guardar clips desde OpenCapture. Mientras, usa la tecla de OpenClips.', 'Update OpenClips to version 0.4.0 or later to save clips from OpenCapture. Meanwhile, use the OpenClips key.', 'Mettez OpenClips à jour vers la version 0.4.0 ou plus récente pour enregistrer des clips depuis OpenCapture. En attendant, utilisez la touche d\'OpenClips.'],
     ['Abre OpenClips para guardar clips', 'Open OpenClips to save clips', 'Ouvrez OpenClips pour enregistrer des clips'],
 
-    // Ajustes: grabación
+    // Settings: recording
     ['Grabación', 'Recording', 'Enregistrement'],
     ['Calidad de video', 'Video quality', 'Qualité vidéo'],
     ['Media (archivos ligeros)', 'Medium (smaller files)', 'Moyenne (fichiers légers)'],
@@ -135,7 +135,7 @@
     ['Captura guardada', 'Screenshot saved', 'Capture d\'écran enregistrée'],
     ['No se pudo guardar: la imagen es demasiado grande', 'Couldn\'t save: the image is too large', 'Impossible d\'enregistrer : l\'image est trop grande'],
 
-    // Ajustes: Discord
+    // Settings: Discord
     ['Discord', 'Discord', 'Discord'],
     ['Mostrar "Jugando a OpenCapture" con el preajuste', 'Show "Playing OpenCapture" with the preset', 'Afficher « Joue à OpenCapture » avec le préréglage'],
     ['Se ve "OpenCapture" y debajo el preajuste. Si mueves un control después de elegir el preajuste, dice "Ajuste personalizado".', 'It shows "OpenCapture" with the preset below. If you move a control after choosing the preset, it says "Custom adjustment".', 'On voit « OpenCapture » et le préréglage en dessous. Si vous modifiez un réglage après avoir choisi le préréglage, il indique « Réglage personnalisé ».'],
@@ -155,7 +155,7 @@
     ['El archivo no es válido', 'The file isn\'t valid', 'Le fichier n\'est pas valide'],
     ['Al archivo le falta la dirección o la clave', 'The file is missing the address or the key', 'Il manque l\'adresse ou la clé dans le fichier'],
 
-    // Idioma, actualizaciones y Acerca de
+    // Language, updates and About
     ['Idioma', 'Language', 'Langue'],
     ['Idioma de la app', 'App language', 'Langue de l\'app'],
     ['Automático (el del sistema)', 'Automatic (system language)', 'Automatique (langue du système)'],
@@ -197,7 +197,7 @@
     ['Hecho con', 'Built with', 'Réalisé avec'],
     ['Electron, mp4-muxer, electron-updater y los íconos Material Symbols de Google.', 'Electron, mp4-muxer, electron-updater and Google\'s Material Symbols icons.', 'Electron, mp4-muxer, electron-updater et les icônes Material Symbols de Google.'],
 
-    // Tutorial de imágenes para Discord
+    // Discord images tutorial
     ['Discord solo muestra imágenes que estén en internet. OpenCapture las sube a un almacenamiento tuyo (gratis en Cloudflare) y le pasa el enlace a Discord. Solo hay que montarlo una vez.', 'Discord only shows images that are on the internet. OpenCapture uploads them to storage you own (free on Cloudflare) and gives Discord the link. You only need to set it up once.', 'Discord n\'affiche que des images en ligne. OpenCapture les envoie vers un stockage à vous (gratuit sur Cloudflare) et transmet le lien à Discord. Il suffit de le configurer une fois.'],
     ['Con Claude Code u otro asistente', 'With Claude Code or another assistant', 'Avec Claude Code ou un autre assistant'],
     ['Si usas un asistente que pueda ejecutar comandos en tu PC, copia este texto y pégaselo:', 'If you use an assistant that can run commands on your PC, copy this text and paste it there:', 'Si vous utilisez un assistant capable d\'exécuter des commandes sur votre PC, copiez ce texte et collez-le-lui :'],
@@ -217,7 +217,7 @@
     ['Al final', 'Finally', 'Pour finir'],
     ['Aquí en Ajustes &gt; Discord da clic en <b>Importar conexión</b> y elige <b>Documentos\\OpenCapture imagenes Discord.json</b>. Cuando diga "Conectado", borra ese archivo.', 'Here in Settings &gt; Discord, click <b>Import connection</b> and choose <b>Documents\\OpenCapture imagenes Discord.json</b>. When it says "Connected", delete that file.', 'Ici, dans Paramètres &gt; Discord, cliquez sur <b>Importer la connexion</b> et choisissez <b>Documents\\OpenCapture imagenes Discord.json</b>. Quand il indique « Connecté », supprimez ce fichier.'],
 
-    // Galería y editor de preajustes
+    // Preset gallery and editor
     ['Preajustes', 'Presets', 'Préréglages'],
     ['Editar', 'Edit', 'Modifier'],
     ['Elegir', 'Choose', 'Choisir'],
@@ -242,7 +242,7 @@
     ['Ya tienes un preajuste con ese nombre', 'You already have a preset with that name', 'Vous avez déjà un préréglage portant ce nom'],
     ['Se guardaron los colores actuales en este preajuste', 'Current colors saved to this preset', 'Les couleurs actuelles ont été enregistrées dans ce préréglage'],
 
-    // Respaldo de preajustes
+    // Preset backup
     ['{n} preajustes exportados', '{n} presets exported', '{n} préréglages exportés'],
     ['El archivo no es de preajustes de OpenCapture', 'The file isn\'t an OpenCapture presets file', 'Ce fichier n\'est pas un fichier de préréglages OpenCapture'],
     ['El archivo no tiene preajustes', 'The file has no presets', 'Le fichier ne contient aucun préréglage'],
@@ -254,7 +254,7 @@
     ['Preajustes de OpenCapture', 'OpenCapture presets', 'Préréglages OpenCapture'],
     ['El archivo es demasiado grande', 'The file is too large', 'Le fichier est trop volumineux'],
 
-    // Atajos de teclado
+    // Keyboard shortcuts
     ['Atajos de teclado', 'Keyboard shortcuts', 'Raccourcis clavier'],
     ['Pantalla completa', 'Full screen', 'Plein écran'],
     ['Salir de pantalla completa / cerrar paneles', 'Exit full screen / close panels', 'Quitter le plein écran / fermer les panneaux'],
@@ -280,7 +280,7 @@
   let lang = 'es';
   const missing = new Set();
 
-  // Preferencia del usuario ('' = automático) y, si no hay, el idioma del sistema. Sin coincidencia: inglés.
+  // The user's choice ('' = automatic) or else the system language. No match: English.
   function resolve(pref, system) {
     if (LANGS.includes(pref)) return pref;
     const sys = String(system || '').toLowerCase().slice(0, 2);
@@ -296,7 +296,7 @@
     return v === undefined ? null : v;
   }
 
-  // Traduce un texto en español; {nombre} se cambia por vars.nombre.
+  // Translates a Spanish text; {name} becomes vars.name.
   function t(text, vars) {
     let out = lookup(text);
     if (out === null) out = String(text);
@@ -304,7 +304,7 @@
     return out;
   }
 
-  // Traduce el HTML ya cargado: textos sueltos, títulos, marcadores y bloques con data-i18n-html.
+  // Translates the loaded HTML: text nodes, titles, placeholders and data-i18n-html blocks.
   function translateDom(doc) {
     doc.documentElement.lang = lang;
     if (lang === 'es') return;

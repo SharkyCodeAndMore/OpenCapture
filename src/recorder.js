@@ -1,14 +1,14 @@
-// Motor de grabación: codificador H.264 + AAC que escribe la grabación a disco.
-// Se graba en MP4 fragmentado: cada segundo queda completo en el archivo, así que un corte
-// de luz o un cierre de golpe no lo arruinan. Al terminar, la app lo convierte a MP4 normal.
-// (El búfer en memoria y saveClip quedan de antes; los clips ahora los hace OpenClips.)
+// Recording engine: H.264 + AAC encoder that writes the recording to disk.
+// It records fragmented MP4: every second is complete in the file, so a power cut
+// or a sudden close doesn't ruin it. When it ends, the app turns it into a regular MP4.
+// (The in-memory buffer and saveClip are left over from before; OpenClips makes the clips now.)
 (() => {
   const { Muxer, ArrayBufferTarget, StreamTarget } = Mp4Muxer;
 
-  const MAX_BUFFER_BYTES = 1.5 * 2 ** 30; // tope de memoria del búfer
+  const MAX_BUFFER_BYTES = 1.5 * 2 ** 30; // buffer memory cap
   const KEYFRAME_INTERVAL_US = 2e6;
 
-  // Nivel H.264 suficiente para la señal (hasta 4K a 120 fps).
+  // H.264 level high enough for the signal (up to 4K at 120 fps).
   function avcCodec(w, h, fps) {
     const mbps = Math.ceil(w / 16) * Math.ceil(h / 16) * fps;
     let level = '3C'; // 6.0
@@ -85,7 +85,7 @@
 
       const fail = (err) => {
         if (gen !== this.gen) return;
-        console.error('Codificador:', err);
+        console.error('Encoder:', err);
         this.onError(err);
       };
 
@@ -130,7 +130,7 @@
         if (done) break;
         if (gen !== this.gen || this.venc.state !== 'configured') { frame.close(); break; }
         if (this.vOff === null) this.vOff = performance.now() * 1000 - frame.timestamp;
-        // Si el codificador se atrasa se descarta el cuadro para no acumular retraso.
+        // If the encoder falls behind, the frame is dropped so delay doesn't build up.
         if (this.venc.encodeQueueSize > 6) { frame.close(); continue; }
         const keyFrame = this.forceKey || frame.timestamp - lastKey >= KEYFRAME_INTERVAL_US;
         if (keyFrame) { lastKey = frame.timestamp; this.forceKey = false; }
@@ -177,7 +177,7 @@
       }
     }
 
-    // Descarta lo que ya quedó fuera de la ventana del búfer (siempre en límites de cuadro clave).
+    // Drops what is now outside the buffer window (always on key frame boundaries).
     _prune() {
       const v = this.video;
       if (v.length < 2) return;
@@ -213,7 +213,7 @@
       return opts;
     }
 
-    // Devuelve el contenido del búfer como MP4 listo para guardar.
+    // Returns the buffer contents as an MP4 ready to save.
     saveClip() {
       if (!this.running) return null;
       const first = this.video.findIndex((c) => c.key);
@@ -246,7 +246,7 @@
 
     async startRecording(folder, name) {
       if (this.rec || !this.running) return null;
-      // Da un momento a que el audio se configure para que la pista quede incluida.
+      // Gives the audio a moment to configure so its track is included.
       for (let i = 0; i < 30 && this.clones.length > 1 && !this.aConfig; i++) await wait(50);
       if (!this.running) return null;
       const { id, file } = await window.api.recOpen(folder, name);
@@ -263,10 +263,10 @@
         if (!e.key || !this.vConfig) return;
         r.startTs = e.ts;
         r.withAudio = !!(this.aInfo && this.aConfig);
-        // Sin agrupar en bloques: cada fragmento (1 s) se manda a disco en cuanto está listo.
+        // No chunking: each fragment (1 s) goes to disk as soon as it is ready.
         const target = new StreamTarget({
           onData: (data, position) => {
-            if (r.error) return; // después de un error ya no se escribe más
+            if (r.error) return; // nothing more is written after an error
             const p = window.api.recWrite(r.id, data, position).catch((err) => {
               if (r.error) return;
               r.error = err;
@@ -277,7 +277,7 @@
         });
         r.muxer = new Muxer({ ...this._muxerOptions(target, 'fragmented'), minFragmentDuration: 1 });
         first = true;
-        // Lo necesario para convertir o recuperar la grabación después (ver src/remux.js).
+        // What is needed to convert or recover the recording later (see src/remux.js).
         const b64 = (d) => {
           if (!d) return '';
           const u = d instanceof ArrayBuffer ? new Uint8Array(d) : new Uint8Array(d.buffer, d.byteOffset, d.byteLength);

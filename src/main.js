@@ -13,7 +13,7 @@ const OLD_NAME = 'Switch Viewer';
 const SELFTEST = process.env.SV_SELFTEST || '';
 const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
 
-// Audio sin necesidad de clic previo y sin frenar la app cuando pierde el foco.
+// Audio without a prior click, and no throttling when the app loses focus.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -22,20 +22,20 @@ if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'dis
   app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 }
 
-// La prueba automática usa su propio perfil para poder correr con la app abierta.
+// The automated test uses its own profile so it can run while the app is open.
 if (SELFTEST) app.setPath('userData', path.join(app.getPath('temp'), 'opencapture-selftest'));
 
-// Mismo ID que el acceso directo del instalador: así la barra de tareas usa el ícono de OpenCapture.
+// Same ID as the installer shortcut, so the taskbar uses the OpenCapture icon.
 if (process.platform === 'win32') app.setAppUserModelId('local.switchviewer.app');
 else migrateFromOldName();
 
-// La app se llamaba "Switch Viewer": la primera vez se traen sus ajustes y sus archivos guardados.
+// The app used to be called "Switch Viewer": the first time, its settings and saved files are brought over.
 function migrateFromOldName() {
   try {
     const oldData = path.join(app.getPath('appData'), OLD_NAME);
     const newData = app.getPath('userData');
     if (!fs.existsSync(newData) && fs.existsSync(oldData)) fs.cpSync(oldData, newData, { recursive: true });
-  } catch (err) { console.error('No se pudieron migrar los ajustes:', err.message); }
+  } catch (err) { console.error('Could not migrate the settings:', err.message); }
   try {
     const oldOut = path.join(app.getPath('videos'), OLD_NAME);
     const newOut = path.join(app.getPath('videos'), APP_NAME);
@@ -43,10 +43,10 @@ function migrateFromOldName() {
       if (!fs.existsSync(newOut)) {
         try { fs.renameSync(oldOut, newOut); return; } catch {}
       }
-      // La carpeta está en uso (por ejemplo abierta en el Explorador): se mueven los archivos uno por uno.
+      // The folder is in use (for example open in File Explorer): move the files one by one.
       moveContents(oldOut, newOut);
     }
-  } catch (err) { console.error('No se pudo mover la carpeta de archivos:', err.message); }
+  } catch (err) { console.error('Could not move the files folder:', err.message); }
 }
 
 function moveContents(from, to) {
@@ -59,7 +59,7 @@ function moveContents(from, to) {
   try { fs.rmdirSync(from); } catch {}
 }
 
-// Cada ventana ocupa un número (1, 2, 3...) con sus propios ajustes y su propia capturadora.
+// Each window takes a number (1, 2, 3...) with its own settings and its own capture card.
 const windows = new Map(); // webContents.id -> { win, slot, deviceId }
 const openFiles = new Map();
 let nextFileId = 1;
@@ -75,7 +75,7 @@ function safeName(name) {
 function targetPath(folder, name) {
   const dir = path.join(outputRoot(), safeName(folder));
   fs.mkdirSync(dir, { recursive: true });
-  // Dos archivos en el mismo segundo no se pisan: el segundo lleva (2), (3)...
+  // Two files in the same second don't overwrite each other: the second gets (2), (3)...
   const clean = safeName(name);
   const ext = path.extname(clean), base = clean.slice(0, clean.length - ext.length);
   let file = path.join(dir, clean);
@@ -116,20 +116,20 @@ function createWindow() {
     },
   });
   const id = win.webContents.id;
-  // Identificador de la ventana para Windows: OpenClips lo usa para grabar justo esta ventana.
+  // Windows handle of the window: OpenClips uses it to record exactly this window.
   let hwnd = 0;
   try { const b = win.getNativeWindowHandle(); hwnd = Number(b.length >= 8 ? b.readBigUInt64LE(0) : b.readUInt32LE(0)); } catch {}
   windows.set(id, { win, slot, deviceId: null, hwnd });
 
   win.setMenu(null);
   const query = { slot: String(slot) };
-  if (SELFTEST && process.env.SV_LANG) query.lang = process.env.SV_LANG; // pruebas en otro idioma
+  if (SELFTEST && process.env.SV_LANG) query.lang = process.env.SV_LANG; // tests in another language
   win.loadFile(path.join(__dirname, 'index.html'), { query });
   win.once('ready-to-show', () => win.show());
-  // Nunca dejar una ventana invisible ocupando la capturadora.
+  // Never leave an invisible window holding the capture card.
   setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); }, 3000);
 
-  // Si la ventana se cuelga o su proceso muere, se recarga: así suelta la capturadora y la vuelve a abrir.
+  // If the window hangs or its process dies, it reloads: that releases the capture card and opens it again.
   let hangTimer = null;
   win.on('unresponsive', () => {
     clearTimeout(hangTimer);
@@ -140,14 +140,14 @@ function createWindow() {
   win.on('responsive', () => clearTimeout(hangTimer));
   win.webContents.on('render-process-gone', (e, details) => {
     clearTimeout(hangTimer);
-    console.error(`Ventana ${slot}: el proceso terminó (${details.reason}), recargando.`);
+    console.error(`Window ${slot}: the process ended (${details.reason}), reloading.`);
     const entry = windows.get(id);
     if (entry) entry.deviceId = null;
-    closeFilesOf(id); // la grabación de esa ventana se conserva hasta donde llegó
+    closeFilesOf(id); // that window's recording is kept up to where it got
     if (!win.isDestroyed() && details.reason !== 'clean-exit') win.webContents.reload();
   });
 
-  // Mantiene el área de video (sin contar bordes ni barra de título) en 16:9 al redimensionar.
+  // Keeps the video area (without borders or title bar) at 16:9 when resizing.
   win.on('will-resize', (event, nb, details) => {
     if (win.isFullScreen() || win.isMaximized()) return;
     const [ww, wh] = win.getSize();
@@ -170,13 +170,13 @@ function createWindow() {
   win.on('closed', () => {
     clearTimeout(hangTimer);
     windows.delete(id);
-    closeFilesOf(id); // si se cerró grabando, se conserva lo grabado
-    notifyOthers(id); // su capturadora quedó libre
+    closeFilesOf(id); // if it closed while recording, the recording is kept
+    notifyOthers(id); // its capture card is now free
     updatePresence();
   });
 
   if (SELFTEST) {
-    win.webContents.on('console-message', (e) => console.log(`[ventana ${slot}]`, e.message));
+    win.webContents.on('console-message', (e) => console.log(`[window ${slot}]`, e.message));
   }
   return win;
 }
@@ -184,11 +184,11 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  // Abrir la app otra vez crea una ventana nueva para otra capturadora.
+  // Opening the app again creates a new window for another capture card.
   app.on('second-instance', () => createWindow());
 
   app.whenReady().then(() => {
-    // La app solo carga su propio contenido local: se permite cámara y micrófono.
+    // The app only loads its own local content: camera and microphone are allowed.
     session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media'));
     session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === 'media');
 
@@ -200,9 +200,9 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', async () => {
-    // Si algo se atora al cerrar, la app termina igual para no quedar en segundo plano.
-    // La capturadora ya se soltó al cerrar las ventanas; solo se espera (hasta 1 minuto) a que termine
-    // de prepararse una grabación. Si no alcanza, se termina en la siguiente apertura.
+    // If something hangs while closing, the app quits anyway so it doesn't stay in the background.
+    // The capture card was released when the windows closed; it only waits (up to 1 minute) for a
+    // recording to finish being prepared. If time runs out, it finishes on the next launch.
     discord.stop();
     for (const f of openFiles.values()) { try { await f.fh.close(); } catch {} queueConvert(f.file); }
     openFiles.clear();
@@ -213,12 +213,12 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-// ---------- Estado en Discord ----------
+// ---------- Discord status ----------
 
 const discord = new DiscordPresence();
 const presenceStart = Date.now();
 
-// Junta lo que reporta cada ventana: el preajuste ("Switch"), o "2 consolas" con varias. Discord ya pone "OpenCapture" arriba.
+// Combines what each window reports: the preset ("Switch"), or "2 consoles" with several. Discord already shows "OpenCapture" on top.
 function updatePresence() {
   writeStatus();
   if (SELFTEST) return;
@@ -228,7 +228,7 @@ function updatePresence() {
   if (!list.length) return discord.set(null);
   const live = list.filter((w) => w.presence.live);
   const main = (live[0] || list[0]).presence;
-  let details = t(main.label); // "Original" y "Ajuste personalizado" se traducen; los nombres de preajuste no
+  let details = t(main.label); // "Original" and "Custom adjustment" are translated; preset names are not
   let image = main.image;
   if (live.length > 1) { details = t('{n} consolas', { n: live.length }); image = ''; }
   discord.set({
@@ -253,9 +253,9 @@ ipcMain.handle('presence:update', (e, p) => {
   return discord.available;
 });
 
-// ---------- Imágenes de preajustes en internet (para Discord) ----------
-// Cada usuario conecta su propio almacenamiento (por ejemplo el Worker de tools/discord-images-worker).
-// La clave se guarda cifrada con el sistema (safeStorage) y nunca sale hacia la ventana.
+// ---------- Preset images online (for Discord) ----------
+// Each user connects their own storage (for example the Worker in tools/discord-images-worker).
+// The key is stored encrypted by the system (safeStorage) and never reaches the window.
 
 const imagesFile = () => path.join(app.getPath('userData'), 'discord-imagenes.json');
 let imagesCfg = null;
@@ -309,7 +309,7 @@ ipcMain.handle('images:disconnect', () => {
   return imagesStatus();
 });
 
-// Sube una imagen PNG y devuelve su enlace público. El nombre sale del contenido: si ya se subió, no se repite.
+// Uploads a PNG image and returns its public link. The name comes from the content: if it was already uploaded, it isn't uploaded again.
 ipcMain.handle('images:upload', async (e, bytes) => {
   const c = loadImages();
   const token = imagesToken();
@@ -323,22 +323,22 @@ ipcMain.handle('images:upload', async (e, bytes) => {
       headers: { authorization: `Bearer ${token}`, 'content-type': 'image/png' },
       body: buf,
     });
-    if (!res.ok) { console.error('Imágenes: la subida falló', res.status); return ''; }
+    if (!res.ok) { console.error('Images: upload failed', res.status); return ''; }
     const j = await res.json();
     if (!/^https:\/\//.test(j.url || '')) return '';
     c.uploaded[name] = j.url;
     saveImages();
     return j.url;
   } catch (err) {
-    console.error('Imágenes: sin conexión', err.message);
+    console.error('Images: no connection', err.message);
     return '';
   }
 });
 
-// ---------- Actualizaciones automáticas (GitHub Releases) ----------
-// Busca al abrir y cada 6 horas y descarga en segundo plano. Cuando está lista avisa con una
-// notificación de Windows y un aviso en la app; al darle "Actualizar ahora" la app se cierra, se
-// instala y se vuelve a abrir sola. Si no, se instala al cerrar la app.
+// ---------- Automatic updates (GitHub Releases) ----------
+// Checks on launch and every 6 hours and downloads in the background. When it's ready it shows a
+// Windows notification and an in-app notice; "Update now" closes the app, installs the update
+// and opens it again. Otherwise it installs when the app closes.
 
 let autoUpdater = null;
 const update = { state: 'idle', version: '', percent: 0 };
@@ -364,16 +364,16 @@ function setupUpdater() {
     notifyUpdate(i.version);
   });
   autoUpdater.on('error', (err) => {
-    console.error('Actualizaciones:', err && err.message);
+    console.error('Updates:', err && err.message);
     if (update.state !== 'ready') setUpdate({ state: 'error' });
   });
   setTimeout(checkUpdates, 8000);
   setInterval(checkUpdates, 6 * 60 * 60 * 1000);
-  // Usa la URL de una prueba local en vez de GitHub (solo si se indica al abrir).
+  // Uses a local test URL instead of GitHub (only when given at launch).
   if (process.env.OC_UPDATE_URL) autoUpdater.setFeedURL({ provider: 'generic', url: process.env.OC_UPDATE_URL });
 }
 
-// Notificación de Windows cuando la versión nueva ya se descargó. Al darle clic, se actualiza.
+// Windows notification once the new version is downloaded. Clicking it updates.
 let notifiedVersion = '';
 function notifyUpdate(version) {
   if (notifiedVersion === version || !Notification.isSupported()) return;
@@ -394,7 +394,7 @@ function notifyUpdate(version) {
 function sendToWindows(channel, data) {
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send(channel, data);
 }
-// Cierra la app, instala en silencio y la vuelve a abrir. No mientras alguna ventana grabe.
+// Closes the app, installs silently and opens it again. Not while any window is recording.
 function installUpdate() {
   if (update.state !== 'ready' || !autoUpdater) return 'not-ready';
   if (openFiles.size) return 'recording';
@@ -402,7 +402,7 @@ function installUpdate() {
   return 'ok';
 }
 
-// Al abrir una versión distinta a la de la última vez, se avisa que se actualizó.
+// When a different version than last time opens, tell the user it was updated.
 function checkJustUpdated() {
   const file = path.join(app.getPath('userData'), 'ultima-version.txt');
   let last = '';
@@ -416,7 +416,7 @@ const justUpdated = SELFTEST && SELFTEST !== 'updated' ? null : checkJustUpdated
 ipcMain.handle('update:status', () => update);
 ipcMain.handle('update:check', () => { checkUpdates(); return update; });
 ipcMain.handle('update:install', () => installUpdate());
-// Solo la primera ventana muestra el aviso de "se actualizó", una vez.
+// Only the first window shows the "updated" notice, once.
 let justUpdatedShown = false;
 ipcMain.handle('update:just-updated', () => {
   if (!justUpdated || justUpdatedShown) return null;
@@ -424,7 +424,7 @@ ipcMain.handle('update:just-updated', () => {
   return justUpdated;
 });
 
-// ---------- Respaldo de preajustes ----------
+// ---------- Preset backup ----------
 
 ipcMain.handle('presets:export', async (e, json) => {
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -451,9 +451,9 @@ ipcMain.handle('presets:import', async (e) => {
   return { text: fs.readFileSync(file, 'utf8') };
 });
 
-// ---------- Capturadora ocupada ----------
+// ---------- Busy capture card ----------
 
-// Programas que suelen tomar capturadoras y cámaras.
+// Programs that commonly take capture cards and cameras.
 const KNOWN_APPS = {
   'obs64.exe': 'OBS Studio',
   'obs32.exe': 'OBS Studio',
@@ -482,8 +482,8 @@ function listProcesses() {
   });
 }
 
-// Busca restos de OpenCapture que quedaron vivos de una sesión anterior y los cierra,
-// y avisa qué otros programas abiertos podrían estar usando la capturadora.
+// Finds leftover OpenCapture processes from a previous session and closes them,
+// and reports which other open programs might be using the capture card.
 ipcMain.handle('device:diagnose', async () => {
   if (process.platform !== 'win32') return { killed: 0, apps: [] };
   const procs = await listProcesses();
@@ -505,7 +505,7 @@ ipcMain.handle('device:diagnose', async () => {
       apps.add(KNOWN_APPS[name]);
     }
   }
-  if (killed) console.log(`Se cerraron ${killed} procesos sobrantes de OpenCapture.`);
+  if (killed) console.log(`Closed ${killed} leftover OpenCapture processes.`);
   return { killed, apps: [...apps] };
 });
 
@@ -519,14 +519,14 @@ ipcMain.handle('app:info', (e) => ({
 
 ipcMain.handle('window:new', () => { createWindow(); });
 
-// Idioma: lo manda cada ventana al abrir (todas comparten el mismo).
+// Language: each window sends it when it opens (they all share the same one).
 ipcMain.on('app:lang', (e, lang) => {
   if (I18N.getLang() === I18N.resolve(lang)) return;
   I18N.setLang(I18N.resolve(lang));
   updatePresence();
 });
 ipcMain.handle('app:reload-all', () => {
-  if (openFiles.size) return 'recording'; // alguna ventana está grabando
+  if (openFiles.size) return 'recording'; // some window is recording
   for (const w of windows.values()) if (!w.win.isDestroyed()) w.win.webContents.reload();
 });
 
@@ -542,7 +542,7 @@ ipcMain.handle('window:set-fullscreen', (e, value) => {
   if (win) win.setFullScreen(!!value);
 });
 
-// Capturadoras que ya están usando otras ventanas.
+// Capture cards already used by other windows.
 ipcMain.handle('device:others', (e) => {
   const taken = [];
   for (const [id, entry] of windows) if (id !== e.sender.id && entry.deviceId) taken.push(entry.deviceId);
@@ -557,7 +557,7 @@ ipcMain.handle('device:claim', (e, deviceId) => {
   if (released) notifyOthers(e.sender.id);
 });
 
-// Solo abre en el navegador páginas del repositorio de OpenCapture.
+// Only opens pages of the OpenCapture (or OpenClips) repository in the browser.
 const REPO_URL = 'https://github.com/SharkyCodeAndMore/OpenCapture';
 const OPENCLIPS_URL = 'https://github.com/SharkyCodeAndMore/OpenClips';
 ipcMain.handle('link:open', async (e, url) => {
@@ -565,12 +565,12 @@ ipcMain.handle('link:open', async (e, url) => {
   if (ok) await shell.openExternal(url);
 });
 
-// ---------- Conexión con OpenClips ----------
-// OpenCapture ya no guarda clips: de eso se encarga OpenClips (otra app del mismo autor).
-// Contrato entre las dos apps (ver docs/openclips.md):
-//  - OpenCapture escribe %APPDATA%\OpenCapture\estado.json con sus ventanas, si hay señal y el juego (preajuste).
-//  - OpenClips escribe %APPDATA%\OpenClips\app.json con la ruta de su .exe.
-//  - "OpenClips.exe --guardar" le pide a OpenClips que guarde un clip.
+// ---------- OpenClips link ----------
+// OpenCapture no longer saves clips: OpenClips (another app by the same author) does that.
+// Contract between the two apps (see docs/openclips.md):
+//  - OpenCapture writes %APPDATA%\OpenCapture\estado.json with its windows, whether there is signal, and the game (preset).
+//  - OpenClips writes %APPDATA%\OpenClips\app.json with the path to its .exe.
+//  - "OpenClips.exe --guardar" asks OpenClips to save a clip.
 
 const statusFile = () => path.join(app.getPath('userData'), 'estado.json');
 let lastStatus = '';
@@ -597,7 +597,7 @@ function writeStatus() {
 }
 app.on('will-quit', () => { if (!SELFTEST) { try { fs.unlinkSync(statusFile()); } catch {} } });
 
-// "--guardar" existe desde OpenClips 0.4.0; antes, esa orden abría sus Ajustes.
+// "--guardar" exists since OpenClips 0.4.0; before that, the flag opened its Settings.
 const OPENCLIPS_MIN = [0, 4, 0];
 function versionAtLeast(v, min) {
   const p = String(v || '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -606,8 +606,8 @@ function versionAtLeast(v, min) {
   }
   return true;
 }
-// Dónde está OpenClips y qué versión es. Si app.json apunta a un .exe que ya no existe,
-// se trata como no instalada. Sin app.json, se busca en la carpeta de siempre (versión antigua).
+// Where OpenClips is and which version. If app.json points to an .exe that no longer exists,
+// it counts as not installed. Without app.json, look in the usual folder (old version).
 function openClipsInfo() {
   let info = null;
   try { info = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'OpenClips', 'app.json'), 'utf8')); } catch {}
@@ -659,14 +659,14 @@ ipcMain.handle('file:save', async (e, folder, name, data) => {
   return file;
 });
 
-// Grabación larga: se escribe a disco por posiciones conforme llega.
-// ---------- Grabaciones a disco ----------
-// La grabación se escribe como MP4 fragmentado junto a un archivo "<nombre>.opencapture.json"
-// con lo necesario para terminarla. Al detenerse, se convierte a MP4 normal (src/remux.js).
-// Si la app se cierra de golpe, ese .json queda y la grabación se termina al volver a abrir.
+// Long recording: written to disk by position as it arrives.
+// ---------- Recordings to disk ----------
+// The recording is written as fragmented MP4 next to a "<name>.opencapture.json" file
+// with what is needed to finish it. When it stops, it is turned into a regular MP4 (src/remux.js).
+// If the app closes suddenly, that .json stays and the recording is finished on the next launch.
 
 const sidecar = (file) => file + '.opencapture.json';
-const SV_DISKFULL_AFTER = Number(process.env.SV_DISKFULL_AFTER || 0); // pruebas: simula disco lleno
+const SV_DISKFULL_AFTER = Number(process.env.SV_DISKFULL_AFTER || 0); // tests: simulates a full disk
 
 ipcMain.handle('rec:open', async (e, folder, name) => {
   const file = targetPath(folder, name);
@@ -719,7 +719,7 @@ ipcMain.handle('disk:free', async () => {
   } catch { return Infinity; }
 });
 
-// Avisa a la ventana que grabó (o a todas si ya no existe).
+// Notifies the window that recorded (or all of them if it's gone).
 function notifyRec(owner, payload) {
   const all = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
   const target = all.find((w) => w.webContents.id === owner);
@@ -741,14 +741,14 @@ async function runConvertQueue() {
   while (convertQueue.length) {
     const job = convertQueue.shift();
     const result = await convertRecording(job.file);
-    console.log('Grabación terminada:', path.basename(job.file), JSON.stringify(result));
+    console.log('Recording finished:', path.basename(job.file), JSON.stringify(result));
     notifyRec(job.owner, { file: job.file, name: path.basename(job.file), recovered: job.recovered, ...result });
   }
   converting = false;
 }
 
 function remuxScript() {
-  // Dentro del instalador, remux.js y mp4-muxer van fuera del .asar para que el hilo los pueda cargar.
+  // In the installed app, remux.js and mp4-muxer live outside the .asar so the worker thread can load them.
   return path.join(__dirname, 'remux.js').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
 }
 
@@ -758,8 +758,8 @@ async function convertRecording(file) {
   try { info = JSON.parse(await fs.promises.readFile(side, 'utf8')); } catch { return { ok: false, error: 'Faltan los datos de la grabación' }; }
   const tmp = file + '.convirtiendo';
   const keepAsIs = async (error) => {
-    // Sin espacio se vuelve a intentar en la siguiente apertura. Por otros errores, tras dos intentos
-    // se deja el archivo tal cual: se reproduce en la mayoría de los programas.
+    // Without space it retries on the next launch. For other errors, after two attempts
+    // the file is left as is: it plays in most programs.
     if (error !== 'espacio') info.attempts = (info.attempts || 0) + 1;
     if (info.attempts >= 2) { try { await fs.promises.unlink(side); } catch {} }
     else { try { await fs.promises.writeFile(side, JSON.stringify(info)); } catch {} }
@@ -778,7 +778,7 @@ async function convertRecording(file) {
       w.on('exit', () => resolve(res || { ok: false, error: 'La conversión se detuvo' }));
     });
     if (!result.ok && result.error === 'vacia') {
-      // Se cortó antes de guardar el primer segundo: no hay nada que conservar.
+      // It stopped before the first second was saved: there is nothing to keep.
       await fs.promises.unlink(file).catch(() => {});
       await fs.promises.unlink(side).catch(() => {});
       await fs.promises.unlink(tmp).catch(() => {});
@@ -793,7 +793,7 @@ async function convertRecording(file) {
   }
 }
 
-// Al abrir: termina grabaciones que quedaron a medias (la app o la PC se apagaron mientras se grababa).
+// On launch: finishes recordings left halfway (the app or the PC shut down while recording).
 function recoverRecordings() {
   const dir = path.join(outputRoot(), 'Grabaciones');
   let names = [];
@@ -810,13 +810,13 @@ function recoverRecordings() {
   }
 }
 
-// Prueba "crash": termina la app de golpe, como un corte de luz (sin cerrar archivos ni avisar).
+// "crash" test: kills the app suddenly, like a power cut (without closing files or notifying).
 ipcMain.handle('selftest:crash', () => { if (SELFTEST === 'crash') app.exit(1); });
 
 let selftestPending = SELFTEST_WINDOWS;
 ipcMain.handle('selftest:done', async (e, result) => {
   const entry = entryOf(e);
-  console.log(`SELFTEST_RESULT ventana ${entry ? entry.slot : '?'} ` + JSON.stringify(result));
+  console.log(`SELFTEST_RESULT window ${entry ? entry.slot : '?'} ` + JSON.stringify(result));
   try {
     const image = await e.sender.capturePage();
     fs.mkdirSync(outputRoot(), { recursive: true });

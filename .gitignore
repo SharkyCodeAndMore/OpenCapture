@@ -1,10 +1,10 @@
-# Dependencias (se reinstalan con npm install)
+# Dependencies (reinstalled with npm install)
 node_modules/
 
-# Instaladores y app empaquetada (se generan con npm run dist)
+# Installers and packaged app (created with npm run dist)
 dist/
 
-# Registros y archivos del sistema
+# Logs and system files
 *.log
 Thumbs.db
 desktop.ini
