@@ -1,94 +1,108 @@
 # OpenCapture
 
-App de escritorio para ver y escuchar una consola en la PC a través de una capturadora de video USB, con poca latencia. Pensada para Nintendo Switch y Switch 2, pero funciona con cualquier consola o fuente HDMI que la capturadora entregue como cámara y micrófono (UVC).
+Desktop app to watch and hear a game console on your PC through a USB video capture card, with low latency. Built with the Nintendo Switch and Switch 2 in mind, but it works with any console or HDMI source that the capture card exposes as a camera and microphone (UVC).
 
-Proyecto personal, sin relación con Nintendo ni con ningún fabricante de capturadoras.
+Personal project, not affiliated with Nintendo or any capture card maker.
 
-## Funciones
+**[Download the latest version](https://github.com/SharkyCodeAndMore/OpenCapture/releases/latest)** (Windows 10 or 11).
 
-- **Video y audio en vivo** de la capturadora, con control de volumen y pantalla completa.
-- **Clips con [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips):** OpenCapture ya no tiene búfer propio. OpenClips (otra app gratuita) graba la ventana en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste. `C` / `F9` le piden el clip. Ver [docs/openclips.md](docs/openclips.md).
-- **Grabación** continua a MP4 (H.264 + AAC), codificada con la tarjeta gráfica cuando está disponible. Aguanta fallas: si se cierra la app o se va la luz, lo grabado se recupera al volver a abrirla; si se desconecta la capturadora, se guarda y sigue grabando al volver la señal; si el disco se llena, se detiene a tiempo y conserva lo grabado.
-- **Capturas de pantalla** en PNG a resolución completa.
-- **Color y luz:** rango de la señal (completo o limitado), exposición, altas luces, medios tonos, sombras, contraste, intensidad, saturación, temperatura y matiz, procesados en la tarjeta gráfica. Preajustes con nombre y comparación con el original (mantener V).
-- **Galería de preajustes** al abrir la app: mosaicos con nombre e ícono (imagen propia o ícono con color); se elige con flechas y Enter, y se abre con G.
-- **Estado en Discord:** muestra "Jugando a OpenCapture" con el nombre del preajuste (se puede apagar en Ajustes). Opcionalmente, también la imagen del preajuste si conectas tu propio almacenamiento de imágenes (ver [tools/discord-images-worker](tools/discord-images-worker/LEEME.md)).
-- **Varias ventanas**, cada una con su propia capturadora, para ver más de una consola a la vez.
-- **Resolución y cuadros por segundo** configurables, hasta lo que soporte la capturadora (opciones hasta 4K y 120 fps).
-- **Idiomas:** español, inglés y francés. Sigue el idioma de Windows o se elige en Ajustes > Idioma.
-- **Acerca de:** versión, enlaces al código, a reportar problemas y a la licencia (Ajustes > Acerca de OpenCapture).
+## Features
 
-Los archivos se guardan en `Videos\OpenCapture`, en las carpetas `Grabaciones` y `Capturas`. Los clips van en la carpeta que tengas configurada en OpenClips.
+- **Live video and audio** from the capture card, with volume control and full screen.
+- **Clips with [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips):** OpenClips (another free app) records the window in the background, keeps the game audio on its own track and saves each game in its own folder, named after the preset. `C` / `F9` ask it for a clip. See [docs/openclips.md](docs/openclips.md).
+- **Recording** to MP4 (H.264 + AAC), encoded on the graphics card when available. It survives failures: if the app closes or the power goes out, the recording is recovered the next time you open it; if the capture card disconnects, it saves what it has and keeps recording when the signal returns; if the disk fills up, it stops in time and keeps what was recorded.
+- **Screenshots** as full-resolution PNG.
+- **Color and light:** signal range (full or limited), exposure, highlights, midtones, shadows, contrast, vibrance, saturation, temperature and tint, processed on the graphics card. Named presets and a before/after comparison (hold V).
+- **Preset gallery** when the app opens: tiles with a name and an icon (your own image or an icon with a color). Pick with the arrows and Enter; open it any time with G.
+- **Discord status:** shows "Playing OpenCapture" with the preset name (can be turned off in Settings). Optionally, also the preset image, if you connect your own image storage (see [tools/discord-images-worker](tools/discord-images-worker/README.md)).
+- **Console off detection:** when only the capture card's "No Signal" screen is showing, the app reports no signal, so OpenClips stops recording and Discord shows "No signal".
+- **Multiple windows**, each with its own capture card, to watch more than one console at a time.
+- **Resolution and frame rate** settings, up to what the capture card supports (options up to 4K and 120 fps).
+- **Languages:** English, Spanish and French. Follows the Windows language, or choose it in Settings > Language.
+- **One-click updates:** a Windows notification and an in-app notice when a new version is ready; "Update now" closes the app, updates it and opens it again.
 
-## Atajos de teclado
+Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings) and `Capturas` (screenshots) folders. Clips go to the folder set in OpenClips.
 
-| Tecla | Acción |
+## Keyboard shortcuts
+
+| Key | Action |
 |---|---|
-| `F` / `F11` | Pantalla completa |
-| `Esc` | Salir de pantalla completa o cerrar paneles |
-| `M` | Silenciar |
-| `↑` / `↓` | Subir o bajar volumen |
-| `S` / `F12` | Captura de pantalla |
-| `C` / `F9` | Guardar clip con OpenClips |
-| `R` | Iniciar o detener grabación |
-| `Ctrl+N` | Nueva ventana para otra capturadora |
-| `O` | Abrir la carpeta de archivos |
-| `A` | Ajustes |
-| `G` | Galería de preajustes |
-| `V` (mantener) | Ver la imagen original, sin corrección de color |
-| `H` | Ayuda de atajos |
+| `F` / `F11` | Full screen |
+| `Esc` | Exit full screen or close panels |
+| `M` | Mute |
+| `↑` / `↓` | Volume up or down |
+| `S` / `F12` | Screenshot |
+| `C` / `F9` | Save a clip with OpenClips |
+| `R` | Start or stop recording |
+| `Ctrl+N` | New window for another capture card |
+| `O` | Open the files folder |
+| `A` | Settings |
+| `G` | Preset gallery |
+| `V` (hold) | See the original picture, without color correction |
+| `H` | Shortcut help |
 
-## Requisitos
+## Requirements
 
-- Windows 10 u 11 (Linux está previsto, aún sin probar).
-- Una capturadora de video USB compatible con UVC.
-- [Node.js](https://nodejs.org) 20 o superior para ejecutarla desde el código.
+- Windows 10 or 11 (Linux is planned, not tested yet).
+- A UVC-compatible USB video capture card.
+- [Node.js](https://nodejs.org) 20 or later to run it from source.
 
-Una capturadora solo puede usarla un programa a la vez: si OBS u otra app la tiene abierta, hay que cerrarla primero.
+Only one program can use a capture card at a time: if OBS or another app has it open, close it first.
 
-## Ejecutar desde el código
+## Run from source
 
 ```bash
 npm install
 npm start
 ```
 
-En Windows también se puede abrir con `Abrir OpenCapture.bat` después de `npm install`.
+On Windows you can also open it with `Start OpenCapture.bat` after `npm install`.
 
-## Crear el instalador
+## Build the installer
 
 ```bash
 npm run dist
 ```
 
-Genera `dist\OpenCapture Setup <versión>.exe`. El instalador no está firmado, así que Windows SmartScreen puede mostrar una advertencia al ejecutarlo.
+Creates `dist\OpenCapture-Setup-<version>.exe` and the files for automatic updates (`latest.yml` and the `.blockmap`); a release needs all three. The installer is not signed, so Windows SmartScreen may show a warning when you run it.
 
-## Estructura
+## Project structure
 
-| Ruta | Contenido |
+| Path | Contents |
 |---|---|
-| `src/main.js` | Proceso principal de Electron: ventanas, archivos y reparto de capturadoras |
-| `src/renderer.js` | Interfaz, dispositivos, audio y atajos |
-| `src/recorder.js` | Codificación con WebCodecs, búfer de repetición y grabación |
-| `src/assets/icons.woff2` | Material Symbols reducida a los iconos que usa la app |
-| `tools/subset-icons.py` | Regenera la fuente de iconos al agregar uno nuevo |
+| `src/main.js` | Electron main process: windows, files, capture card sharing, Discord, updates, OpenClips link |
+| `src/renderer.js` | Interface, devices, audio, presets, "No Signal" detection and shortcuts |
+| `src/recorder.js` | WebCodecs encoding and recording (fragmented MP4) |
+| `src/remux.js` | Turns a fragmented recording into a regular MP4, also used to recover interrupted recordings |
+| `src/color.js` | Color and light correction (WebGL2) |
+| `src/discord.js` | Discord Rich Presence |
+| `src/i18n.js` | Translations (Spanish is the source text; English and French rows) |
+| `src/assets/icons.woff2` | Material Symbols, reduced to the icons the app uses |
+| `tools/subset-icons.py` | Rebuilds the icon font after adding an icon |
+| `tools/discord-images-worker` | Optional image storage for Discord (Cloudflare Worker + R2) |
+| `docs/openclips.md` | How OpenCapture and OpenClips talk to each other |
 
-## Prueba automática
+## Automated test
 
-Con un dispositivo simulado, sin capturadora conectada:
+With a simulated device, no capture card needed:
 
 ```bash
-SV_SELFTEST=fake SV_OUT=./salida-prueba npm start
+SV_SELFTEST=fake SV_OUT=./test-output npm start
 ```
 
-Abre la app, graba unos segundos, toma una captura y se cierra. `SV_WINDOWS=2` abre dos ventanas.
+It opens the app, records a few seconds, takes a screenshot and closes. Other options:
 
-## Licencia
+- `SV_WINDOWS=2` opens two windows.
+- `SV_LANG=en` or `fr` runs it in another language and reports any text without a translation.
+- `SV_SELFTEST` also accepts `gallery`, `editor`, `tutorial`, `about`, `banner`, `updated`, `disconnect` and `crash` to test other screens and failure recovery.
+
+## License
 
 [MIT](LICENSE)
 
-## Créditos
+## Credits
 
 - [Electron](https://www.electronjs.org)
 - [mp4-muxer](https://github.com/Vanilagy/mp4-muxer)
-- [Material Symbols](https://fonts.google.com/icons) de Google (licencia Apache 2.0)
+- [electron-updater](https://www.electron.build/auto-update)
+- [Material Symbols](https://fonts.google.com/icons) by Google (Apache 2.0 license)

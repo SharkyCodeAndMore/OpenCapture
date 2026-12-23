@@ -1,12 +1,12 @@
-// Almacenamiento de imágenes de preajustes de OpenCapture para mostrarlas en Discord.
-// Cloudflare Worker + R2. Cada quien lo despliega en su propia cuenta (ver LEEME.md).
+// Image storage for OpenCapture presets, so Discord can show them.
+// Cloudflare Worker + R2. Everyone deploys it to their own account (see README.md).
 //
-//   PUT /i/<huella>.png   sube una imagen PNG (requiere "Authorization: Bearer <clave>")
-//                         <huella> = primeros 32 caracteres hex del SHA-256 de la imagen.
-//                         Responde { "url": "https://.../i/<huella>.png" }.
-//   GET /i/<huella>.png   devuelve la imagen (pública, para que Discord la pueda mostrar).
+//   PUT /i/<fingerprint>.png   uploads a PNG image (needs "Authorization: Bearer <key>")
+//                              <fingerprint> = first 32 hex characters of the image's SHA-256.
+//                              Answers { "url": "https://.../i/<fingerprint>.png" }.
+//   GET /i/<fingerprint>.png   returns the image (public, so Discord can show it).
 //
-// La clave no se guarda aquí: el Worker solo conoce su huella SHA-256 (secreto TOKEN_HASH).
+// The key is not stored here: the Worker only knows its SHA-256 fingerprint (TOKEN_HASH secret).
 
 const MAX_BYTES = 1024 * 1024;
 const NAME = /^\/i\/([a-f0-9]{32})\.png$/;
@@ -39,10 +39,10 @@ export default {
     const m = url.pathname.match(NAME);
 
     if (req.method === 'GET' || req.method === 'HEAD') {
-      if (url.pathname === '/') return new Response('OpenCapture: imágenes de preajustes para Discord.');
-      if (!m) return new Response('No encontrada', { status: 404 });
+      if (url.pathname === '/') return new Response('OpenCapture: preset images for Discord.');
+      if (!m) return new Response('Not found', { status: 404 });
       const obj = await env.IMAGES.get(`${m[1]}.png`);
-      if (!obj) return new Response('No encontrada', { status: 404 });
+      if (!obj) return new Response('Not found', { status: 404 });
       return new Response(req.method === 'HEAD' ? null : obj.body, {
         headers: {
           'content-type': 'image/png',
@@ -53,20 +53,20 @@ export default {
     }
 
     if (req.method === 'PUT') {
-      if (!m) return json({ error: 'Nombre de imagen inválido' }, 400);
-      if (!(await authorized(req, env))) return json({ error: 'Clave incorrecta' }, 401);
-      if (Number(req.headers.get('content-length') || 0) > MAX_BYTES) return json({ error: 'Imagen demasiado grande' }, 413);
+      if (!m) return json({ error: 'Invalid image name' }, 400);
+      if (!(await authorized(req, env))) return json({ error: 'Wrong key' }, 401);
+      if (Number(req.headers.get('content-length') || 0) > MAX_BYTES) return json({ error: 'Image too large' }, 413);
       const body = await req.arrayBuffer();
-      if (body.byteLength > MAX_BYTES) return json({ error: 'Imagen demasiado grande' }, 413);
-      if (!isPng(body)) return json({ error: 'Solo se aceptan imágenes PNG' }, 415);
-      // El nombre debe coincidir con el contenido: así nadie puede reemplazar una imagen existente por otra.
-      if ((await sha256(body)).slice(0, 32) !== m[1]) return json({ error: 'La huella no coincide con la imagen' }, 400);
+      if (body.byteLength > MAX_BYTES) return json({ error: 'Image too large' }, 413);
+      if (!isPng(body)) return json({ error: 'Only PNG images are accepted' }, 415);
+      // The name must match the content, so nobody can replace an existing image with a different one.
+      if ((await sha256(body)).slice(0, 32) !== m[1]) return json({ error: 'The fingerprint does not match the image' }, 400);
       if (!(await env.IMAGES.head(`${m[1]}.png`))) {
         await env.IMAGES.put(`${m[1]}.png`, body, { httpMetadata: { contentType: 'image/png' } });
       }
       return json({ url: `${url.origin}/i/${m[1]}.png` });
     }
 
-    return new Response('Método no permitido', { status: 405, headers: { allow: 'GET, HEAD, PUT' } });
+    return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD, PUT' } });
   },
 };

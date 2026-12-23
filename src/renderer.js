@@ -1345,7 +1345,7 @@ $('tutorialCopy').onclick = async () => {
   await navigator.clipboard.writeText($('tutorialPrompt').textContent);
   toast('Texto copiado. Pégalo en tu asistente.', 'content_copy');
 };
-$('tutorialGuide').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenCapture/blob/main/tools/discord-images-worker/LEEME.md');
+$('tutorialGuide').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenCapture/blob/main/tools/discord-images-worker/README.md');
 
 $('discord').checked = settings.discord;
 $('discord').onchange = (e) => { e.target.blur(); settings.discord = e.target.checked; persist(); reportPresence(); };

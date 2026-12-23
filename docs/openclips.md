@@ -1,52 +1,54 @@
-# Conexión entre OpenCapture y OpenClips
+# How OpenCapture and OpenClips connect
 
-OpenCapture muestra la consola; [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips) guarda los clips. Las dos apps se comunican con archivos locales y una orden por línea de comandos. No hay red ni servicios de por medio.
+OpenCapture shows the console; [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips) saves the clips. The two apps talk through local files and a command-line flag. No network or services are involved.
 
-## 1. Estado de OpenCapture
+File names and keys (`estado.json`, `--guardar`, etc.) are in Spanish because both apps already use them; they are part of the contract and stay as they are.
 
-Mientras está abierta, OpenCapture escribe `%APPDATA%\OpenCapture\estado.json` y lo actualiza cuando algo cambia. Al cerrarse lo borra.
+## 1. OpenCapture status
+
+While it is open, OpenCapture writes `%APPDATA%\OpenCapture\estado.json` and updates it whenever something changes. It deletes it when it closes.
 
 ```json
 {
  "app": "OpenCapture",
- "version": "0.7.0",
+ "version": "0.7.3",
  "pid": 12345,
  "exe": "C:\\Users\\...\\AppData\\Local\\Programs\\opencapture\\OpenCapture.exe",
  "windows": [
-  { "hwnd": 1050402, "slot": 1, "live": true, "game": "Pokémon Rojo Fuego", "audio": "Interfaz de sonido digital (UGREEN 25773)", "fullscreen": false }
+  { "hwnd": 1050402, "slot": 1, "live": true, "game": "Pokémon FireRed", "audio": "Digital Audio Interface (UGREEN 25773)", "fullscreen": false }
  ]
 }
 ```
 
-- `pid`: proceso principal. El audio de Electron sale de un proceso hijo, así que para grabar el audio hay que incluir el árbol de procesos de este `pid`.
-- `windows`: una entrada por ventana (puede haber varias capturadoras).
-  - `hwnd`: identificador de la ventana en Windows, en decimal.
-  - `live`: hay señal de la consola en esa ventana. Con la consola apagada o en reposo, la capturadora manda una imagen fija de "No Signal". OpenCapture reconoce la de la UGREEN 25773 (fondo negro con el letrero al centro) en 2 segundos; con otras capturadoras, la toma como sin señal tras 20 segundos de imagen totalmente quieta y silencio digital. Vuelve a `true` en cuanto algo se mueve o suena.
-  - `game`: nombre del último preajuste elegido en esa ventana. Vacío si nunca se eligió uno.
-  - `audio`: nombre del dispositivo de audio de la capturadora que usa esa ventana, tal como lo muestra Windows (desde OpenCapture 0.7.3). Vacío si no hay audio. Sirve para grabar el sonido del juego directo de la capturadora, a nivel completo, sin que importe el volumen que el usuario eligió para escuchar en OpenCapture. Chromium a veces agrega al final el identificador USB entre paréntesis, como ` (3188:1000)`; conviene quitarlo antes de compararlo con los nombres de Windows.
-  - `fullscreen`: la ventana está en pantalla completa.
+- `pid`: main process. Electron's audio comes from a child process, so to record the app's audio you need to include this `pid`'s process tree.
+- `windows`: one entry per window (there can be several capture cards).
+  - `hwnd`: the Windows window handle, in decimal.
+  - `live`: the console signal is coming through in that window. With the console off or asleep, the capture card sends a still "No Signal" image. OpenCapture recognizes the UGREEN 25773 one (black background with the label in the middle) within 2 seconds; with other capture cards, it counts as no signal after 20 seconds of a completely still picture and digital silence. It goes back to `true` as soon as anything moves or makes a sound.
+  - `game`: name of the last preset chosen in that window. Empty if none was ever chosen.
+  - `audio`: name of the capture card audio device that window uses, as Windows shows it (since OpenCapture 0.7.3). Empty if there is no audio. It lets OpenClips record the game sound straight from the capture card, at full level, no matter what volume the user picked for listening in OpenCapture. Chromium sometimes adds the USB id in parentheses at the end, like ` (3188:1000)`; strip it before comparing with the Windows device names. The name is in the Windows language, so it can be translated (for example `Interfaz de sonido digital (UGREEN 25773)` on a Spanish system).
+  - `fullscreen`: the window is in full screen.
 
-Si el `pid` ya no existe, el archivo quedó de una sesión que se cerró mal y se debe ignorar.
+If the `pid` no longer exists, the file is left over from a session that closed badly and must be ignored.
 
-## 2. Ubicación de OpenClips
+## 2. Where OpenClips is
 
-OpenClips escribe `%APPDATA%\OpenClips\app.json` al arrancar:
+OpenClips writes `%APPDATA%\OpenClips\app.json` when it starts:
 
 ```json
-{ "app": "OpenClips", "version": "0.2.0", "exe": "C:\\Users\\...\\OpenClips\\OpenClips.exe" }
+{ "app": "OpenClips", "version": "0.4.0", "exe": "C:\\Users\\...\\OpenClips\\OpenClips.exe" }
 ```
 
-OpenCapture lo usa para saber si OpenClips está instalada y dónde. Si no existe, prueba `%USERPROFILE%\OpenClips\OpenClips.exe`.
+OpenCapture uses it to know whether OpenClips is installed and where. If `exe` points to a file that no longer exists, OpenClips counts as not installed. Without `app.json`, it tries `%USERPROFILE%\OpenClips\OpenClips.exe`.
 
-## 3. Guardar un clip desde OpenCapture
+## 3. Saving a clip from OpenCapture
 
-`OpenClips.exe --guardar` le pide a la copia que ya está abierta que guarde un clip, igual que su tecla. Si no hay ninguna abierta, no hace nada y termina.
+`OpenClips.exe --guardar` asks the copy that is already running to save a clip, just like its own key. If none is running, it does nothing and exits.
 
-Existe desde OpenClips 0.4.0; en versiones anteriores esa orden abre los Ajustes. Por eso OpenCapture lee `version` en `app.json` y solo la usa con 0.4.0 o posterior. Sin `app.json`, o con una versión menor, avisa que hay que actualizar OpenClips.
+It exists since OpenClips 0.4.0; in older versions that flag opens the Settings. That is why OpenCapture reads `version` in `app.json` and only uses it with 0.4.0 or later. Without `app.json`, or with an older version, it tells the user to update OpenClips.
 
-OpenCapture lo usa con `C` y `F9`.
+OpenCapture uses it with `C` and `F9`.
 
-## 4. Cada app lleva a la otra
+## 4. Each app leads to the other
 
-- OpenCapture, en **Ajustes > Clips**: abre OpenClips si está instalada o lleva a su página de descargas.
-- OpenClips: sugiere OpenCapture para jugar en consola y la abre si está instalada (`%LOCALAPPDATA%\Programs\opencapture\OpenCapture.exe`), o lleva a https://github.com/SharkyCodeAndMore/OpenCapture/releases/latest.
+- OpenCapture, in **Settings > Clips**: opens OpenClips if it is installed, or links to its download page.
+- OpenClips: suggests OpenCapture for console gaming and opens it if it is installed (`%LOCALAPPDATA%\Programs\opencapture\OpenCapture.exe`), or links to https://github.com/SharkyCodeAndMore/OpenCapture/releases/latest.
