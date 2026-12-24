@@ -821,11 +821,14 @@ ipcMain.handle('selftest:shot', async (e, name) => {
   fs.mkdirSync(outputRoot(), { recursive: true });
   fs.writeFileSync(path.join(outputRoot(), `${name}.png`), image.toPNG());
 });
-// Game picture shown instead of the fake camera in the README screenshots.
-ipcMain.handle('selftest:shot-bg', () => {
-  const file = process.env.SV_SHOT_BG;
-  if (SELFTEST !== 'shots' || !file || !fs.existsSync(file)) return '';
-  return 'data:image/png;base64,' + fs.readFileSync(file).toString('base64');
+// Game pictures shown instead of the fake camera in the README screenshots.
+// SV_SHOTS is a JSON file: [{ "name", "image", "crop": [x, y, size] }, ...]
+ipcMain.handle('selftest:shot-games', () => {
+  const file = process.env.SV_SHOTS;
+  if (SELFTEST !== 'shots' || !file) return [];
+  return JSON.parse(fs.readFileSync(file, 'utf8')).map((g) => ({
+    ...g, image: 'data:image/png;base64,' + fs.readFileSync(g.image).toString('base64'),
+  }));
 });
 
 ipcMain.handle('selftest:done', async (e, result) => {

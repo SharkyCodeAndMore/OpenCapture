@@ -79,10 +79,16 @@ Creates `dist\OpenCapture-Setup-<version>.exe` and the files for automatic updat
 
 ## Update the screenshots
 
-The README screenshots come from the app itself, over a game picture of your choice (a PNG saved with `S`). In PowerShell:
+The README screenshots come from the app itself, over game pictures of your choice (PNGs saved with `S`). List them in a JSON file; `crop` is the square used for the preset tile (x, y, size):
+
+```json
+[{ "name": "Game", "image": "C:/path/to/game.png", "crop": [420, 0, 1080] }]
+```
+
+Then, in PowerShell:
 
 ```powershell
-$env:SV_SELFTEST='shots'; $env:SV_LANG='en'; $env:SV_OUT="$env:TEMP\oc-shots"; $env:SV_SHOT_BG='C:\path\to\game.png'; npx electron .
+$env:SV_SELFTEST='shots'; $env:SV_LANG='en'; $env:SV_OUT="$env:TEMP\oc-shots"; $env:SV_SHOTS='C:\path\to\shots.json'; npx electron .
 ```
 
 It saves `main`, `gallery`, `editor`, `settings`, `shortcuts`, `about` and `update` as PNG in that folder, then closes.
