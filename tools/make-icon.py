@@ -1,7 +1,8 @@
-"""Draws the OpenCapture icon: rounded red square, viewfinder corners and a record dot.
+"""Draws the OpenCapture icon: black rounded square, white viewfinder corners and a record dot.
+Same family as OpenClips and OpenRack: white shapes on a black tile.
 
 Usage: py tools/make-icon.py   (needs Pillow)
-Creates build/icon.png (1024), build/icon.ico (Windows), src/assets/icon.png (window)
+Creates build/icon.png (1024), build/icon.ico (Windows), src/assets/icon.png and icon.ico (window)
 and build/icon-discord.png (full square for the Discord portal).
 """
 import os
@@ -9,49 +10,41 @@ from PIL import Image, ImageDraw
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S = 4096  # drawn large and scaled down so the edges stay smooth
-TOP, BOTTOM = (255, 84, 98), (196, 24, 48)
+BLACK, WHITE = (11, 11, 12, 255), (255, 255, 255, 255)
 
 
-def draw(full=False):
-    # Background: vertical gradient clipped to a square with rounded corners.
-    grad = Image.new('RGB', (1, S))
-    for y in range(S):
-        t = y / (S - 1)
-        grad.putpixel((0, y), tuple(round(a + (b - a) * t) for a, b in zip(TOP, BOTTOM)))
-    grad = grad.resize((S, S))
-    mask = Image.new('L', (S, S), 0)
-    m = 0 if full else round(S * 0.04)
-    ImageDraw.Draw(mask).rounded_rectangle((m, m, S - m, S - m), radius=0 if full else round(S * 0.22), fill=255)
-    img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    img.paste(grad, (0, 0), mask)
-
+def draw(size, full=False):
+    small = size <= 24  # thicker strokes so the shapes survive at small sizes
+    img = Image.new('RGBA', (S, S), BLACK if full else (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    white = (255, 255, 255, 255)
+    if not full:
+        m = 0 if small else round(S * 0.03125)
+        d.rounded_rectangle((m, m, S - m, S - m), radius=round(S * 0.207), fill=BLACK)
 
     # Viewfinder corners (four "L" shapes with rounded ends).
-    inset, arm, w = round(S * 0.25), round(S * 0.15), round(S * 0.055)
+    inset, arm, w = round(S * 0.23), round(S * 0.15), round(S * (0.1 if small else 0.072))
     a, b = inset, S - inset
     r = w // 2
     for cx, cy, dx, dy in ((a, a, 1, 1), (b, a, -1, 1), (a, b, 1, -1), (b, b, -1, -1)):
         hx = sorted((cx, cx + dx * arm)); vy = sorted((cy, cy + dy * arm))
-        d.rectangle((hx[0], cy - r, hx[1], cy + r), fill=white)
-        d.rectangle((cx - r, vy[0], cx + r, vy[1]), fill=white)
+        d.rectangle((hx[0], cy - r, hx[1], cy + r), fill=WHITE)
+        d.rectangle((cx - r, vy[0], cx + r, vy[1]), fill=WHITE)
         for px, py in ((cx, cy), (cx + dx * arm, cy), (cx, cy + dy * arm)):
-            d.ellipse((px - r, py - r, px + r, py + r), fill=white)
+            d.ellipse((px - r, py - r, px + r, py + r), fill=WHITE)
 
     # Record dot in the middle.
-    c, rr = S // 2, round(S * 0.12)
-    d.ellipse((c - rr, c - rr, c + rr, c + rr), fill=white)
-    return img
+    c, rr = S // 2, round(S * 0.145)
+    d.ellipse((c - rr, c - rr, c + rr, c + rr), fill=WHITE)
+    return img.resize((size, size), Image.LANCZOS)
 
 
-img = draw()
 os.makedirs(os.path.join(root, 'build'), exist_ok=True)
-big = img.resize((1024, 1024), Image.LANCZOS)
-big.save(os.path.join(root, 'build', 'icon.png'))
-img.resize((256, 256), Image.LANCZOS).save(os.path.join(root, 'src', 'assets', 'icon.png'))
+draw(1024).save(os.path.join(root, 'build', 'icon.png'))
+draw(256).save(os.path.join(root, 'src', 'assets', 'icon.png'))
+sizes = [16, 20, 24, 32, 48, 64, 128, 256]
+imgs = [draw(n) for n in sizes]
 for ico in (os.path.join(root, 'build', 'icon.ico'), os.path.join(root, 'src', 'assets', 'icon.ico')):
-    big.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    imgs[-1].save(ico, sizes=[(n, n) for n in sizes], append_images=imgs[:-1])
 # For Discord: full square, Discord rounds the corners.
-draw(full=True).resize((1024, 1024), Image.LANCZOS).convert('RGB').save(os.path.join(root, 'build', 'icon-discord.png'))
-print('listo')
+draw(1024, full=True).convert('RGB').save(os.path.join(root, 'build', 'icon-discord.png'))
+print('done')
