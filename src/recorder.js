@@ -7,6 +7,7 @@
 
   const MAX_BUFFER_BYTES = 1.5 * 2 ** 30; // buffer memory cap
   const KEYFRAME_INTERVAL_US = 2e6;
+  const WARMUP_FRAMES = 20; // the encoder skips frames while it starts up
 
   // H.264 level high enough for the signal (up to 4K at 120 fps).
   function avcCodec(w, h, fps) {
@@ -41,6 +42,7 @@
       this.vOff = null;
       this.aOff = null;
       this.forceKey = false;
+      this.encoded = 0;
       this.venc = null;
       this.aenc = null;
       this.clones = [];
@@ -93,6 +95,7 @@
         output: (chunk, meta) => {
           if (gen !== this.gen) return;
           if (meta && meta.decoderConfig) this.vConfig = meta.decoderConfig;
+          this.encoded++;
           const data = new Uint8Array(chunk.byteLength);
           chunk.copyTo(data);
           const entry = {
@@ -124,6 +127,7 @@
     async _videoLoop(gen, track) {
       const reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 3 }).readable.getReader();
       this.readers.push(reader);
+      const clock = new FrameClock(this.vInfo.fps);
       let lastKey = -Infinity;
       while (gen === this.gen) {
         const { value: frame, done } = await reader.read();
@@ -132,10 +136,14 @@
         if (this.vOff === null) this.vOff = performance.now() * 1000 - frame.timestamp;
         // If the encoder falls behind, the frame is dropped so delay doesn't build up.
         if (this.venc.encodeQueueSize > 6) { frame.close(); continue; }
-        const keyFrame = this.forceKey || frame.timestamp - lastKey >= KEYFRAME_INTERVAL_US;
-        if (keyFrame) { lastKey = frame.timestamp; this.forceKey = false; }
-        this.venc.encode(frame, { keyFrame });
+        const timestamp = clock.next(frame.timestamp);
+        if (timestamp === null) { frame.close(); continue; }
+        const keyFrame = this.forceKey || timestamp - lastKey >= KEYFRAME_INTERVAL_US;
+        if (keyFrame) { lastKey = timestamp; this.forceKey = false; }
+        const steady = new VideoFrame(frame, { timestamp });
         frame.close();
+        this.venc.encode(steady, { keyFrame });
+        steady.close();
       }
     }
 
@@ -248,6 +256,8 @@
       if (this.rec || !this.running) return null;
       // Gives the audio a moment to configure so its track is included.
       for (let i = 0; i < 30 && this.clones.length > 1 && !this.aConfig; i++) await wait(50);
+      // Waits for the encoder to run steadily, so the recording doesn't start with a gap.
+      for (let i = 0; i < 60 && this.running && this.encoded < WARMUP_FRAMES; i++) await wait(25);
       if (!this.running) return null;
       const { id, file } = await window.api.recOpen(folder, name);
       this.rec = { id, file, muxer: null, last: Promise.resolve(), startTs: 0, audioStarted: false, error: null };

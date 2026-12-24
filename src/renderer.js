@@ -128,7 +128,7 @@ function pickAudio(list, videoDevice) {
   return list.find((d) => d.groupId && d.groupId === videoDevice.groupId)
     || list.find((d) => name && d.label.includes(name))
     || list.find((d) => CAPTURE_HINT.test(d.label))
-    || (['fake', 'disconnect', 'crash'].includes(appInfo.selftest) ? list[0] : null)
+    || (['fake', 'disconnect', 'crash', 'close'].includes(appInfo.selftest) ? list[0] : null)
     || null;
 }
 
@@ -1540,7 +1540,7 @@ async function selftest() {
     await wait(5000);
     result.noSignalOnFakeCamera = noSignal;
     await startRecording();
-    await wait(4000);
+    await wait(appInfo.selftestSeconds * 1000);
     if (appInfo.selftest === 'disconnect') {
       // Simulates the capture card disconnecting mid-recording.
       const t = liveTrack(videoStream, 'video');
@@ -1549,6 +1549,10 @@ async function selftest() {
       await busy;
       result.resumed = recorder.recording;
       await wait(3000);
+    }
+    if (appInfo.selftest === 'close') {
+      window.close(); // closes the window mid-recording: the recording must still be finished
+      await wait(60000);
     }
     if (appInfo.selftest === 'crash') {
       await wait(3000);

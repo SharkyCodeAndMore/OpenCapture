@@ -17,8 +17,8 @@ const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'shots', 'disconnect', 'crash'].includes(SELFTEST)) {
-  app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'shots', 'disconnect', 'crash', 'close'].includes(SELFTEST)) {
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream', `fps=${Number(process.env.SV_FAKE_FPS || 20)}`);
   app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 }
 
@@ -207,7 +207,7 @@ if (!app.requestSingleInstanceLock()) {
     for (const f of openFiles.values()) { try { await f.fh.close(); } catch {} queueConvert(f.file); }
     openFiles.clear();
     const limit = Date.now() + 60000;
-    while ((converting || convertQueue.length) && Date.now() < limit) await new Promise((r) => setTimeout(r, 200));
+    while ((closingFiles || converting || convertQueue.length) && Date.now() < limit) await new Promise((r) => setTimeout(r, 200));
     setTimeout(() => app.exit(0), 4000).unref();
     app.quit();
   });
@@ -512,6 +512,7 @@ ipcMain.handle('device:diagnose', async () => {
 ipcMain.handle('app:info', (e) => ({
   outputRoot: outputRoot(),
   selftest: SELFTEST,
+  selftestSeconds: Number(process.env.SV_RECORD_SECONDS || 4), // tests: length of the recording
   platform: process.platform,
   version: app.getVersion(),
   slot: entryOf(e) ? entryOf(e).slot : 1,
@@ -702,11 +703,13 @@ ipcMain.handle('rec:close', async (e, id) => {
   queueConvert(f.file, e.sender.id);
 });
 
+let closingFiles = 0; // files being closed, before they reach the conversion queue
 function closeFilesOf(owner) {
   for (const [id, f] of openFiles) {
     if (f.owner !== owner) continue;
     openFiles.delete(id);
-    f.fh.close().catch(() => {}).then(() => queueConvert(f.file, owner));
+    closingFiles++;
+    f.fh.close().catch(() => {}).then(() => { closingFiles--; queueConvert(f.file, owner); });
   }
 }
 

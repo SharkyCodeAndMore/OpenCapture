@@ -120,8 +120,9 @@ SV_SELFTEST=fake SV_OUT=./test-output npm start
 It opens the app, records a few seconds, takes a screenshot and closes. Other options:
 
 - `SV_WINDOWS=2` opens two windows.
+- `SV_RECORD_SECONDS=900` sets the length of the test recording, and `SV_FAKE_FPS=60` the frame rate of the fake camera.
 - `SV_LANG=en` or `fr` runs it in another language and reports any text without a translation.
-- `SV_SELFTEST` also accepts `gallery`, `editor`, `tutorial`, `about`, `banner`, `updated`, `disconnect` and `crash` to test other screens and failure recovery.
+- `SV_SELFTEST` also accepts `gallery`, `editor`, `tutorial`, `about`, `banner`, `updated`, `disconnect`, `crash` and `close` to test other screens and failure recovery.
 
 ## License
 
