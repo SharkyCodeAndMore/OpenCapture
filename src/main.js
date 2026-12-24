@@ -339,8 +339,14 @@ ipcMain.handle('images:upload', async (e, bytes) => {
 // Checks on launch and every 6 hours and downloads in the background. When it's ready it shows a
 // Windows notification and an in-app notice; "Update now" closes the app, installs the update
 // and opens it again. Otherwise it installs when the app closes.
+// Nothing is installed without a valid signature for that exact version (src/updatesign.js):
+// it is checked when the download ends, before the update is offered or allowed to install on
+// quit, and once more right before the installer runs.
+
+const updateSign = require('./updatesign');
 
 let autoUpdater = null;
+let verified = null; // { file, version, signature } of the update that passed the check
 const update = { state: 'idle', version: '', percent: 0 };
 function sendUpdate() {
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update-status', update);
@@ -354,23 +360,61 @@ function setupUpdater() {
   if (!app.isPackaged || SELFTEST) { update.state = 'dev'; return; }
   try { ({ autoUpdater } = require('electron-updater')); } catch { update.state = 'dev'; return; }
   autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoInstallOnAppQuit = false; // turned on only after the signature is checked
+  // Every install goes through doInstall, both "Update now" and on quit.
+  const doInstall = autoUpdater.doInstall;
+  if (typeof doInstall !== 'function' || typeof autoUpdater.addQuitHandler !== 'function') {
+    console.error('Updates: electron-updater changed, updates are off.');
+    autoUpdater = null;
+    update.state = 'error';
+    return;
+  }
+  autoUpdater.doInstall = function (options) {
+    const bad = checkBeforeInstall(this.installerPath);
+    if (bad) { rejectUpdate(update.version, bad); return false; }
+    return doInstall.call(this, options);
+  };
   autoUpdater.on('checking-for-update', () => setUpdate({ state: 'checking' }));
   autoUpdater.on('update-not-available', () => setUpdate({ state: 'none' }));
   autoUpdater.on('update-available', (i) => setUpdate({ state: 'downloading', version: i.version, percent: 0 }));
   autoUpdater.on('download-progress', (p) => setUpdate({ percent: Math.round(p.percent || 0) }));
-  autoUpdater.on('update-downloaded', (i) => {
+  autoUpdater.on('update-downloaded', async (i) => {
+    let bad;
+    try { bad = updateSign.checkSignature(i.version, await updateSign.hashFile(i.downloadedFile), i.signature); }
+    catch (err) { bad = String(err.message || err); }
+    if (bad) return rejectUpdate(i.version, bad);
+    verified = { file: i.downloadedFile, version: i.version, signature: i.signature };
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.addQuitHandler();
+    console.log(`Updates: ${i.version} has a valid signature.`);
     setUpdate({ state: 'ready', version: i.version });
     notifyUpdate(i.version);
   });
   autoUpdater.on('error', (err) => {
     console.error('Updates:', err && err.message);
-    if (update.state !== 'ready') setUpdate({ state: 'error' });
+    if (err && err.code === 'ERR_CHECKSUM_MISMATCH') return rejectUpdate(update.version, 'the download does not match its checksum');
+    if (update.state !== 'ready' && update.state !== 'rejected') setUpdate({ state: 'error' });
   });
   setTimeout(checkUpdates, 8000);
   setInterval(checkUpdates, 6 * 60 * 60 * 1000);
   // Uses a local test URL instead of GitHub (only when given at launch).
   if (process.env.OC_UPDATE_URL) autoUpdater.setFeedURL({ provider: 'generic', url: process.env.OC_UPDATE_URL });
+}
+
+// Reason not to run the installer, or '' if it is still the one that passed the check.
+function checkBeforeInstall(file) {
+  if (!verified || !file || path.resolve(file) !== path.resolve(verified.file)) return 'it was not checked';
+  try { return updateSign.checkSignature(verified.version, updateSign.hashFileSync(file), verified.signature); }
+  catch (err) { return String(err.message || err); }
+}
+// The update can't be trusted: it is deleted, nothing is installed and the user is told.
+function rejectUpdate(version, reason) {
+  console.error(`Updates: ${version} was rejected: ${reason}`);
+  verified = null;
+  autoUpdater.autoInstallOnAppQuit = false;
+  const helper = autoUpdater.downloadedUpdateHelper;
+  if (helper) helper.clear().catch(() => {});
+  setUpdate({ state: 'rejected', version });
 }
 
 // Windows notification once the new version is downloaded. Clicking it updates.

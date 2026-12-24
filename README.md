@@ -75,7 +75,7 @@ On Windows you can also open it with `Start OpenCapture.bat` after `npm install`
 npm run dist
 ```
 
-Creates `dist\OpenCapture-Setup-<version>.exe` and the files for automatic updates (`latest.yml` and the `.blockmap`); a release needs all three. The installer is not signed, so Windows SmartScreen may show a warning when you run it.
+Creates `dist\OpenCapture-Setup-<version>.exe` and the files for automatic updates (`latest.yml` and the `.blockmap`), and signs the update with the private key in `~/.tauri/opencapture.key`. Without that key the build fails. The installer is not signed, so Windows SmartScreen may show a warning when you run it.
 
 ## Update the screenshots
 
@@ -93,6 +93,14 @@ $env:SV_SELFTEST='shots'; $env:SV_LANG='en'; $env:SV_OUT="$env:TEMP\oc-shots"; $
 
 It saves `main`, `gallery`, `editor`, `settings`, `shortcuts`, `about` and `update` as PNG in that folder, then closes.
 
+## Publish a version
+
+```powershell
+npm run release -- notes.md
+```
+
+It checks that everything is committed and pushed, that the installer is signed for this exact version, and then creates the GitHub release with the three files. The app only installs updates signed with its key (Ed25519, `src/updatesign.js`), so never upload the files by hand.
+
 ## Project structure
 
 | Path | Contents |
@@ -101,6 +109,7 @@ It saves `main`, `gallery`, `editor`, `settings`, `shortcuts`, `about` and `upda
 | `src/renderer.js` | Interface, devices, audio, presets, "No Signal" detection and shortcuts |
 | `src/recorder.js` | WebCodecs encoding and recording (fragmented MP4) |
 | `src/remux.js` | Turns a fragmented recording into a regular MP4, also used to recover interrupted recordings |
+| `src/updatesign.js` | Checks the signature of updates; carries the public key |
 | `src/color.js` | Color and light correction (WebGL2) |
 | `src/discord.js` | Discord Rich Presence |
 | `src/i18n.js` | Translations (Spanish is the source text; English and French rows) |

@@ -9,3 +9,7 @@ dist/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Private keys never go in the repository
+*.key
+*.pem

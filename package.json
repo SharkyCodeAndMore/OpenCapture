@@ -1,7 +1,7 @@
 {
   "name": "opencapture",
   "productName": "OpenCapture",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Console viewer for USB video capture cards",
   "author": "Sharky",
   "license": "MIT",
@@ -9,7 +9,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis && node tools/sign-update.js",
+    "release": "node tools/release.js"
   },
   "build": {
     "appId": "local.switchviewer.app",

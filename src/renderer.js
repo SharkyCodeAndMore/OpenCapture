@@ -1253,6 +1253,7 @@ function offerUpdate(version) {
 window.api.onUpdateBlocked(() => toast('Detén la grabación en todas las ventanas antes de actualizar', 'error', true));
 
 let updateToastShown = false;
+let rejectedShown = '';
 function showUpdate(u) {
   const v = appInfo.version ? t('Versión {v}.', { v: appInfo.version }) + ' ' : '';
   const text = {
@@ -1263,6 +1264,7 @@ function showUpdate(u) {
     downloading: t('Descargando la versión {v} ({p} %)...', { v: u.version, p: u.percent || 0 }),
     ready: t('La versión {v} está lista. Se instala al cerrar OpenCapture.', { v: u.version }),
     error: t('No se pudo buscar actualizaciones. Revisa tu conexión a internet.'),
+    rejected: t('La versión {v} no se instaló: no se pudo comprobar que sea auténtica.', { v: u.version }),
   }[u.state] || '';
   $('updateStatus').textContent = v + text;
   $('updateInstall').classList.toggle('hidden', u.state !== 'ready');
@@ -1270,6 +1272,15 @@ function showUpdate(u) {
   if (u.state === 'ready' && !updateToastShown) {
     updateToastShown = true;
     offerUpdate(u.version);
+  }
+  if (u.state === 'rejected' && rejectedShown !== u.version) {
+    rejectedShown = u.version;
+    showBanner({
+      icon: 'error',
+      title: t('No se instaló la actualización {v}', { v: u.version }),
+      text: t('No se pudo comprobar que sea auténtica. Tu versión actual sigue funcionando.'),
+      actions: [{ label: t('Entendido'), primary: true }],
+    });
   }
 }
 window.api.onUpdate(showUpdate);
