@@ -165,6 +165,8 @@
     ['Reiniciar y actualizar', 'Restart and update', 'Redémarrer et mettre à jour'],
     ['Versión {v}', 'Version {v}', 'Version {v}'],
     ['Versión {v}.', 'Version {v}.', 'Version {v}.'],
+    ['Microsoft Store la mantiene actualizada.', 'Microsoft Store keeps it up to date.', 'Le Microsoft Store la maintient à jour.'],
+    ['Los clips los guarda OpenClips, otra app. No está instalada.', 'OpenClips, another app, saves the clips. It is not installed.', 'C\'est OpenClips, une autre application, qui enregistre les clips. Elle n\'est pas installée.'],
     ['Las actualizaciones solo funcionan en la app instalada.', 'Updates only work in the installed app.', 'Les mises à jour ne fonctionnent que dans l\'app installée.'],
     ['Busca versiones nuevas al abrir la app.', 'Checks for new versions when the app opens.', 'Recherche de nouvelles versions à l\'ouverture de l\'app.'],
     ['Buscando actualizaciones...', 'Checking for updates...', 'Recherche de mises à jour...'],

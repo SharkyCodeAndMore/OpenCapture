@@ -101,6 +101,8 @@ npm run release -- notes.md
 
 It checks that everything is committed and pushed, that the installer is signed for this exact version, and then creates the GitHub release with the three files. The app only installs updates signed with its key (Ed25519, `src/updatesign.js`), so never upload the files by hand.
 
+For Microsoft Store, `npm run dist:store` builds an unsigned package in `dist-store/`, to upload in Partner Center. The texts and pictures of the listing are in `store/`.
+
 ## Project structure
 
 | Path | Contents |

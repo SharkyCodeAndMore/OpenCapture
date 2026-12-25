@@ -3,6 +3,7 @@ node_modules/
 
 # Installers and packaged app (created with npm run dist)
 dist/
+dist-store/
 
 # Logs and system files
 *.log

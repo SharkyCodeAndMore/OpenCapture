@@ -578,7 +578,7 @@ recorder.onError = (err) => queue(async () => {
 async function saveClip() {
   const r = await window.api.openClipsSave();
   if (r === 'missing') {
-    toast('Los clips ahora los guarda OpenClips. Descárgala en Ajustes > Clips', 'info');
+    toast(appInfo.store ? 'Los clips los guarda OpenClips, otra app. No está instalada.' : 'Los clips ahora los guarda OpenClips. Descárgala en Ajustes > Clips', 'info');
     toggle(panel, true);
     $('openClipsStatus').scrollIntoView({ block: 'center' });
   } else if (r === 'old') {
@@ -597,7 +597,8 @@ async function refreshOpenClips() {
     : !st.canSave ? t('Instalada{ver}. Actualízala a la 0.4.0 o posterior para guardar clips con C o F9; mientras, usa su propia tecla.', { ver })
     : st.running ? t('Instalada y abierta{ver}. Usa C, F9 o su propia tecla para guardar un clip.', { ver }) : t('Instalada{ver}, pero cerrada.', { ver });
   $('openClipsOpen').classList.toggle('hidden', !st.installed);
-  $('openClipsGet').classList.toggle('hidden', st.installed);
+  // The rules of Microsoft Store don't allow offering an app that isn't in the Store.
+  $('openClipsGet').classList.toggle('hidden', st.installed || appInfo.store);
   return st;
 }
 $('openClipsOpen').onclick = async () => { await window.api.openClipsOpen(); setTimeout(refreshOpenClips, 2500); };
@@ -727,6 +728,7 @@ $('helpBtn').onclick = () => toggle(help);
 $('helpClose').onclick = () => toggle(help, false);
 const about = $('about');
 $('aboutOpen').onclick = () => {
+  $('aboutOpenClips').classList.toggle('hidden', appInfo.store); // it opens GitHub, see refreshOpenClips
   $('aboutVersion').textContent = t('Versión {v}', { v: appInfo.version || '' });
   toggle(about, true);
 };
@@ -794,7 +796,7 @@ const SLIDERS = {
   colorSliders: [
     { key: 'vibrance', label: t('Intensidad'), min: -100, max: 100 },
     { key: 'saturation', label: t('Saturación'), min: -100, max: 100 },
-    { key: 'temperature', label: 'Temperatura', min: -100, max: 100, fmt: (v) => (v ? signed(v) + ' ' + t(v > 0 ? 'cálida' : 'fría') : '0') },
+    { key: 'temperature', label: t('Temperatura'), min: -100, max: 100, fmt: (v) => (v ? signed(v) + ' ' + t(v > 0 ? 'cálida' : 'fría') : '0') },
     { key: 'tint', label: t('Matiz'), min: -100, max: 100, fmt: (v) => (v ? signed(v) + ' ' + t(v > 0 ? 'magenta' : 'verde') : '0') },
   ],
 };
@@ -1265,6 +1267,7 @@ let rejectedShown = '';
 function showUpdate(u) {
   const v = appInfo.version ? t('Versión {v}.', { v: appInfo.version }) + ' ' : '';
   const text = {
+    store: t('Microsoft Store la mantiene actualizada.'),
     dev: t('Las actualizaciones solo funcionan en la app instalada.'),
     idle: t('Busca versiones nuevas al abrir la app.'),
     checking: t('Buscando actualizaciones...'),
@@ -1276,7 +1279,7 @@ function showUpdate(u) {
   }[u.state] || '';
   $('updateStatus').textContent = v + text;
   $('updateInstall').classList.toggle('hidden', u.state !== 'ready');
-  $('updateCheck').classList.toggle('hidden', u.state === 'ready' || u.state === 'dev');
+  $('updateCheck').classList.toggle('hidden', ['ready', 'dev', 'store'].includes(u.state));
   if (u.state === 'ready' && !updateToastShown) {
     updateToastShown = true;
     offerUpdate(u.version);

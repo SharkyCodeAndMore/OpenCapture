@@ -26,9 +26,12 @@ if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'sho
 // The automated test uses its own profile so it can run while the app is open.
 if (SELFTEST) app.setPath('userData', path.join(app.getPath('temp'), 'opencapture-selftest'));
 
+// Installed from Microsoft Store: Windows gives the app its ID, and the Store updates it.
+const STORE = !!process.windowsStore || (!!SELFTEST && !!process.env.SV_STORE);
+
 // Same ID as the installer shortcut, so the taskbar uses the OpenCapture icon.
-if (process.platform === 'win32') app.setAppUserModelId('local.switchviewer.app');
-else migrateFromOldName();
+if (process.platform !== 'win32') migrateFromOldName();
+else if (!STORE) app.setAppUserModelId('local.switchviewer.app');
 
 // The app used to be called "Switch Viewer": the first time, its settings and saved files are brought over.
 function migrateFromOldName() {
@@ -358,6 +361,7 @@ function checkUpdates() {
   autoUpdater.checkForUpdates().catch(() => {});
 }
 function setupUpdater() {
+  if (STORE) { update.state = 'store'; return; }
   if (!app.isPackaged || SELFTEST) { update.state = 'dev'; return; }
   try { ({ autoUpdater } = require('electron-updater')); } catch { update.state = 'dev'; return; }
   autoUpdater.autoDownload = true;
@@ -607,6 +611,7 @@ ipcMain.handle('app:info', (e) => ({
   selftest: SELFTEST,
   selftestSeconds: Number(process.env.SV_RECORD_SECONDS || 4), // tests: length of the recording
   platform: process.platform,
+  store: STORE,
   version: app.getVersion(),
   slot: entryOf(e) ? entryOf(e).slot : 1,
 }));
