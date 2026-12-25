@@ -68,6 +68,13 @@ function toast(text, icon = 'info', isError = false) {
   const msg = document.createElement('span');
   msg.textContent = I18N.t(text);
   el.append(i, msg);
+  if (window.noticePicture) { // src/appearance.js
+    const pic = document.createElement('img');
+    pic.className = 'notice-pic';
+    pic.alt = '';
+    pic.src = window.noticePicture;
+    el.prepend(pic);
+  }
   $('toasts').append(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, isError ? 5000 : 2400);
 }
@@ -128,7 +135,7 @@ function pickAudio(list, videoDevice) {
   return list.find((d) => d.groupId && d.groupId === videoDevice.groupId)
     || list.find((d) => name && d.label.includes(name))
     || list.find((d) => CAPTURE_HINT.test(d.label))
-    || (['fake', 'disconnect', 'crash', 'close'].includes(appInfo.selftest) ? list[0] : null)
+    || (['fake', 'disconnect', 'crash', 'close', 'hold'].includes(appInfo.selftest) ? list[0] : null)
     || null;
 }
 
@@ -602,6 +609,7 @@ let spaceTimer = null;
 
 async function startRecording(quiet = false) {
   if (!liveTrack(videoStream, 'video')) return toast('No hay señal para grabar', 'videocam_off');
+  finishLookChange(); // src/appearance.js
   const free = await window.api.diskFree();
   if (free < MIN_FREE_START) {
     toast(t('Queda muy poco espacio en el disco ({gb} GB). Libera espacio para grabar.', { gb: (free / 2 ** 30).toFixed(1) }), 'error', true);
@@ -1491,6 +1499,7 @@ async function readmeShots() {
 }
 
 async function selftest() {
+  if (appInfo.selftest === 'hold') return; // the window stays open, to be driven from outside
   if (appInfo.selftest === 'shots') return readmeShots();
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const result = { ok: false };

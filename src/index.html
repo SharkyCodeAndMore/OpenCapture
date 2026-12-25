@@ -10,11 +10,17 @@
   <video id="video" autoplay muted playsinline></video>
   <canvas id="colorView" class="hidden"></canvas>
 
+  <!-- Everything over the console picture. A theme change animates this and leaves the video alone. -->
+  <div id="ui">
+
   <div id="empty" class="empty hidden">
-    <span class="material-symbols-outlined empty-icon">videocam_off</span>
-    <h1 id="emptyTitle">No se detecta la capturadora</h1>
-    <p id="emptyText">Conecta la capturadora por USB y la consola por HDMI. Se reconecta sola.</p>
-    <button id="retryBtn" class="text-btn">Reintentar</button>
+    <div class="scene" aria-hidden="true"><img class="scene-bg" alt=""><div class="scene-dim"></div><img class="scene-char" alt=""></div>
+    <div class="empty-box">
+      <span class="material-symbols-outlined empty-icon">videocam_off</span>
+      <h1 id="emptyTitle">No se detecta la capturadora</h1>
+      <p id="emptyText">Conecta la capturadora por USB y la consola por HDMI. Se reconecta sola.</p>
+      <button id="retryBtn" class="text-btn">Reintentar</button>
+    </div>
   </div>
 
   <div id="status" class="status">
@@ -25,6 +31,7 @@
   <div id="toasts" class="toasts"></div>
 
   <div id="banner" class="banner hidden" role="status">
+    <img class="notice-pic" alt="">
     <span id="bannerIcon" class="material-symbols-outlined">restart_alt</span>
     <div class="banner-text">
       <b id="bannerTitle"></b>
@@ -156,6 +163,22 @@
       <p class="hint" style="margin-top:8px">Discord solo muestra imágenes que estén en internet. Se conecta con tu propio almacenamiento, por ejemplo en Cloudflare.</p>
     </section>
 
+    <section id="themeSection">
+      <h3>Apariencia</h3>
+      <h4>Tema</h4>
+      <div id="themeGrid" class="theme-grid"></div>
+      <label class="check"><input id="themeShare" type="checkbox"> Usar el mismo tema en mis apps</label>
+      <p id="themeShareHint" class="hint"></p>
+      <div class="button-row">
+        <button id="themeInstall" class="text-btn"><span class="material-symbols-outlined">add</span> Instalar tema</button>
+        <button id="themeFolder" class="text-btn"><span class="material-symbols-outlined">folder_open</span> Abrir carpeta</button>
+      </div>
+      <h4>Tus imágenes</h4>
+      <p class="hint">Van encima de cualquier tema, también en OpenRack y OpenClips. Aquí se ven en la galería y en la pantalla de espera, nunca sobre el juego.</p>
+      <div id="lookPreview" class="look-preview"><div class="scene"><img class="scene-bg" alt=""><div class="scene-dim"></div><img class="scene-char" alt=""></div><div class="look-tiles"><i></i><i></i><i></i></div></div>
+      <div id="pictureSlots"></div>
+    </section>
+
     <section>
       <h3>Idioma</h3>
       <label>Idioma de la app
@@ -242,6 +265,7 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
   </div>
 
   <div id="gallery" class="gallery hidden">
+    <div class="scene" aria-hidden="true"><img class="scene-bg" alt=""><div class="scene-dim"></div><img class="scene-char" alt=""></div>
     <header class="gallery-head">
       <span class="gallery-brand"><span class="material-symbols-outlined">palette</span> Preajustes</span>
       <div class="gallery-actions">
@@ -316,11 +340,15 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
     </div>
   </div>
 
+  </div>
+
   <script src="i18n.js"></script>
   <script src="../node_modules/mp4-muxer/build/mp4-muxer.js"></script>
   <script src="frameclock.js"></script>
   <script src="recorder.js"></script>
   <script src="color.js"></script>
+  <script src="look.js"></script>
   <script src="renderer.js"></script>
+  <script src="appearance.js"></script>
 </body>
 </html>

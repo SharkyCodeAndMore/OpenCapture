@@ -110,6 +110,8 @@ It checks that everything is committed and pushed, that the installer is signed 
 | `src/recorder.js` | WebCodecs encoding and recording (fragmented MP4) |
 | `src/remux.js` | Turns a fragmented recording into a regular MP4, also used to recover interrupted recordings |
 | `src/updatesign.js` | Checks the signature of updates; carries the public key |
+| `src/themes.js` | Reads, checks and installs themes and the person's pictures, in the folder shared with OpenRack and OpenClips |
+| `src/look.js`, `src/appearance.js` | Turn a theme into the colors of the app, and the Appearance section of Settings |
 | `src/color.js` | Color and light correction (WebGL2) |
 | `src/discord.js` | Discord Rich Presence |
 | `src/i18n.js` | Translations (Spanish is the source text; English and French rows) |
@@ -117,6 +119,12 @@ It checks that everything is committed and pushed, that the installer is signed 
 | `tools/subset-icons.py` | Rebuilds the icon font after adding an icon |
 | `tools/discord-images-worker` | Optional image storage for Discord (Cloudflare Worker + R2) |
 | `docs/openclips.md` | How OpenCapture and OpenClips talk to each other |
+
+## Themes
+
+Settings > Appearance changes the look of the app. Six themes come with it, and a `.opentheme` file adds more. The same file works in OpenRack and OpenClips: the three apps read the folder `%APPDATA%\OpenThemes`. The format is described in [OpenRack's docs/themes.md](https://github.com/SharkyCodeAndMore/OpenRack/blob/main/docs/themes.md).
+
+Backgrounds and characters only show in the preset gallery and the waiting screen, never with the console picture. `npm test` checks the reader against the rules of the format.
 
 ## Automated test
 
@@ -131,7 +139,7 @@ It opens the app, records a few seconds, takes a screenshot and closes. Other op
 - `SV_WINDOWS=2` opens two windows.
 - `SV_RECORD_SECONDS=900` sets the length of the test recording, and `SV_FAKE_FPS=60` the frame rate of the fake camera.
 - `SV_LANG=en` or `fr` runs it in another language and reports any text without a translation.
-- `SV_SELFTEST` also accepts `gallery`, `editor`, `tutorial`, `about`, `banner`, `updated`, `disconnect`, `crash` and `close` to test other screens and failure recovery.
+- `SV_SELFTEST` also accepts `gallery`, `editor`, `tutorial`, `about`, `banner`, `updated`, `disconnect`, `crash` and `close` to test other screens and failure recovery. `hold` leaves the window open, to drive it from outside. `SV_THEMES` sets the themes folder; tests never use the real one.
 
 ## License
 

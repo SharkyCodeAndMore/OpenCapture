@@ -6,6 +6,7 @@ const { execFile } = require('child_process');
 const { Worker } = require('worker_threads');
 const { DiscordPresence } = require('./discord');
 const I18N = require('./i18n');
+const { ThemeStore, sharedFolder } = require('./themes');
 const t = I18N.t;
 
 const APP_NAME = 'OpenCapture';
@@ -17,7 +18,7 @@ const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'shots', 'disconnect', 'crash', 'close'].includes(SELFTEST)) {
+if (['fake', 'gallery', 'editor', 'tutorial', 'about', 'banner', 'updated', 'shots', 'disconnect', 'crash', 'close', 'hold'].includes(SELFTEST)) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream', `fps=${Number(process.env.SV_FAKE_FPS || 20)}`);
   app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
 }
@@ -494,6 +495,54 @@ ipcMain.handle('presets:import', async (e) => {
   if (fs.statSync(file).size > 64 * 1024 * 1024) return { error: t('El archivo es demasiado grande') };
   return { text: fs.readFileSync(file, 'utf8') };
 });
+
+// ---------- Themes ----------
+// Shared with OpenRack and OpenClips through one folder (src/themes.js has the rules).
+// Tests use their own folder and never touch the person's.
+
+const themes = new ThemeStore(
+  process.env.SV_THEMES || (SELFTEST ? path.join(app.getPath('temp'), 'opencapture-selftest-themes') : sharedFolder() || path.join(app.getPath('userData'), 'themes')),
+  path.join(__dirname, 'themes'),
+);
+const themesChanged = () => sendToWindows('themes-changed');
+// Errors reach the window as a code, so it can say them in the person's language.
+function themeCall(channel, fn, notify = false) {
+  ipcMain.handle(channel, async (e, ...args) => {
+    try {
+      const value = await fn(e, ...args);
+      if (notify) themesChanged();
+      return { value };
+    } catch (err) {
+      if (!err.code) console.error('Themes:', err.message);
+      return { error: ['invalid', 'newer', 'official', 'io'].includes(err.code) ? err.code : 'io' };
+    }
+  });
+}
+async function pickFile(e, title, name, extensions) {
+  const pick = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: t(title), filters: [{ name: t(name), extensions }], properties: ['openFile'] });
+  return pick.canceled ? null : pick.filePaths[0] || null;
+}
+themeCall('themes:list', async () => ({
+  official: await themes.official(), installed: await themes.installed(), shared: await themes.active(), mine: await themes.mine(),
+}));
+themeCall('themes:picture', (e, id, slot) => (id === null ? themes.minePicture(slot) : themes.themePicture(id, slot)));
+themeCall('themes:install', async (e) => {
+  const file = await pickFile(e, 'Instalar tema', 'Temas', ['opentheme']);
+  return file && themes.install(file);
+}, true);
+themeCall('themes:share', (e, id) => themes.share(id), true);
+themeCall('themes:folder', async () => {
+  await fs.promises.mkdir(themes.dir, { recursive: true });
+  await shell.openPath(themes.dir);
+});
+themeCall('mine:pick', async (e) => {
+  const file = await pickFile(e, 'Elegir imagen', 'Imágenes', ['png', 'jpg', 'jpeg', 'webp']);
+  return file && ThemeStore.pick(file);
+});
+themeCall('mine:save', (e, slot, bytes) => themes.savePicture(slot, bytes), true);
+themeCall('mine:adjust', (e, slot, changes) => themes.adjustPicture(slot, changes), true);
+themeCall('mine:remove', (e, slot) => themes.removePicture(slot), true);
+app.whenReady().then(() => themes.watch(themesChanged)); // changes made by the other apps
 
 // ---------- Busy capture card ----------
 

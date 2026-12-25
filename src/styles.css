@@ -1,3 +1,5 @@
+/* The look of OpenCapture. A theme (src/look.js) changes these variables and nothing else;
+   --bg stays black in every theme: it is what surrounds the console picture. */
 :root {
   --bg: #000;
   --surface: rgba(20, 20, 22, 0.96);
@@ -7,6 +9,26 @@
   --muted: #9a9aa2;
   --accent: #ff4554;
   --accent-soft: rgba(255, 69, 84, 0.18);
+  --accent-mid: rgba(255, 69, 84, 0.45);
+  --on-accent: #fff;
+  --field: #161618;
+  --field-deep: #0f0f11;
+  --btn: rgba(255, 255, 255, 0.06);
+  --btn-hover: rgba(255, 255, 255, 0.12);
+  --primary-hover: rgba(255, 255, 255, 0.12);
+  --icon-hover: rgba(255, 255, 255, 0.1);
+  --icon-active: rgba(255, 255, 255, 0.16);
+  --chip: rgba(255, 255, 255, 0.07);
+  --soft: rgba(255, 255, 255, 0.05);
+  --dash: rgba(255, 255, 255, 0.22);
+  --wall-a: #17171a;
+  --wall-b: #000;
+  --gallery-a: rgba(32, 32, 38, 0.94);
+  --gallery-b: rgba(8, 8, 10, 0.97);
+  --ring-gap: #0b0b0d;
+  --danger: #ff8b94;
+  --armed: rgba(255, 69, 84, 0.3);
+  --on-armed: #fff;
   --radius: 12px;
 }
 
@@ -61,6 +83,23 @@ body.idle { cursor: none; }
 /* The corrected view covers the video; the video keeps running underneath as the source. */
 #colorView { pointer-events: none; }
 
+/* Holds the whole interface without getting in the way of clicks on the video. */
+#ui { position: fixed; inset: 0; pointer-events: none; }
+:where(#ui > *) { pointer-events: auto; }
+
+/* Theme change: the new one opens in a circle from the click (or the center, when another app changed it), over the old one, which stays still.
+   Only #ui takes part: the console picture is always the live one. */
+.look-changing #ui { view-transition-name: ui; }
+.look-changing::view-transition-old(root) { display: none; }
+.look-changing::view-transition-new(root) { animation: none; }
+.look-changing::view-transition-group(root), .look-changing::view-transition-group(ui) { animation: none; }
+.look-changing::view-transition-old(ui) { animation: none; }
+.look-changing::view-transition-new(ui) { animation: look-open 0.7s cubic-bezier(0.6, 0, 0.2, 1); }
+@keyframes look-open {
+  from { clip-path: circle(0 at var(--cx) var(--cy)); }
+  to { clip-path: circle(150vmax at var(--cx) var(--cy)); }
+}
+
 h4 {
   margin: 16px 0 8px;
   font-size: 12px;
@@ -75,7 +114,7 @@ h4 {
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--surface-solid);
+  background: var(--field);
   color: var(--text);
   font: inherit;
   user-select: text;
@@ -86,17 +125,19 @@ h4 {
 .pill.orig { color: #fff; background: rgba(40, 40, 46, 0.85); }
 
 /* No signal state */
-.empty {
-  position: fixed;
-  inset: 0;
+.empty, .empty-box {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+.empty {
+  position: fixed;
+  inset: 0;
   text-align: center;
   padding: 24px;
-  background: radial-gradient(ellipse at center, #17171a 0%, #000 70%);
+  background: radial-gradient(ellipse at center, var(--wall-a) 0%, var(--wall-b) 70%);
 }
 .empty-icon { font-size: 56px; color: var(--muted); }
 .empty h1 { margin: 8px 0 0; font-size: 20px; font-weight: 600; }
@@ -119,7 +160,8 @@ h4 {
   height: 28px;
   padding: 0 10px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.7); /* over the console picture: the same in every theme */
+  color: #f2f2f3;
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -130,7 +172,7 @@ h4 {
   width: 8px; height: 8px; border-radius: 50%; background: #fff;
   animation: blink 1.2s infinite;
 }
-.pill.buf { color: var(--muted); }
+.pill.buf { color: #9a9aa2; }
 body.idle .pill.buf { opacity: 0; }
 @keyframes blink { 50% { opacity: 0.25; } }
 
@@ -166,8 +208,8 @@ body.idle .bar { opacity: 0; transform: translateX(-50%) translateY(10px); point
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.icon-btn:hover { background: rgba(255, 255, 255, 0.1); }
-.icon-btn:active { background: rgba(255, 255, 255, 0.16); }
+.icon-btn:hover { background: var(--icon-hover); }
+.icon-btn:active { background: var(--icon-active); }
 .icon-btn.small { width: 32px; height: 32px; }
 .icon-btn.active { color: var(--accent); background: var(--accent-soft); }
 .icon-btn.off { color: var(--muted); }
@@ -188,12 +230,13 @@ body.idle .bar { opacity: 0; transform: translateX(-50%) translateY(10px); point
   padding: 8px 14px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--btn);
   color: var(--text);
   font: inherit;
   cursor: pointer;
 }
-.text-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.text-btn:hover { background: var(--btn-hover); }
+.text-btn.primary-btn:hover { background: var(--primary-hover); }
 .text-btn .material-symbols-outlined { font-size: 18px; }
 
 /* Settings panel */
@@ -234,7 +277,7 @@ select {
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--surface-solid);
+  background: var(--field);
   color: var(--text);
   font: inherit;
 }
@@ -272,7 +315,7 @@ kbd {
   padding: 2px 7px;
   border-radius: 6px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--chip);
   font: 600 12px/1.5 inherit;
   text-align: center;
 }
@@ -342,7 +385,7 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(ellipse at 50% 40%, rgba(32, 32, 38, 0.94), rgba(8, 8, 10, 0.97));
+  background: radial-gradient(ellipse at 50% 40%, var(--gallery-a), var(--gallery-b));
   z-index: 20;
 }
 .gallery-head {
@@ -397,13 +440,13 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 }
 .tile-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tile-art .material-symbols-outlined { font-size: clamp(52px, 8vw, 104px); color: #fff; }
-.tile.add .tile-art { background: rgba(255, 255, 255, 0.06); border: 2px dashed rgba(255, 255, 255, 0.22); box-shadow: none; }
+.tile.add .tile-art { background: var(--btn); border: 2px dashed var(--dash); box-shadow: none; }
 .tile.add .material-symbols-outlined { color: var(--muted); }
 .tile.selected {
   transform: scale(1.04);
-  box-shadow: 0 0 0 4px #0b0b0d, 0 0 0 8px var(--accent);
+  box-shadow: 0 0 0 4px var(--ring-gap), 0 0 0 8px var(--accent);
 }
-.tile.current:not(.selected) { box-shadow: 0 0 0 3px rgba(255, 69, 84, 0.45); }
+.tile.current:not(.selected) { box-shadow: 0 0 0 3px var(--accent-mid); }
 .gallery-foot {
   display: flex;
   justify-content: center;
@@ -428,7 +471,7 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: #0f0f11;
+  background: var(--field-deep);
   color: var(--text);
   font: inherit;
   user-select: text;
@@ -441,11 +484,11 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
   place-items: center;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--soft);
   color: var(--text);
   cursor: pointer;
 }
-.sym-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.sym-btn:hover { background: var(--btn-hover); }
 .sym-btn.on { border-color: var(--accent); background: var(--accent-soft); }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch {
@@ -466,7 +509,7 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
   border-radius: 10px;
   border: 0;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -474,8 +517,8 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 }
 .primary-btn:hover { filter: brightness(1.08); }
 .primary-btn .material-symbols-outlined { font-size: 18px; }
-.text-btn.danger { color: #ff8b94; }
-.text-btn.armed, .icon-btn.armed { background: rgba(255, 69, 84, 0.3); color: #fff; }
+.text-btn.danger { color: var(--danger); }
+.text-btn.armed, .icon-btn.armed { background: var(--armed); color: var(--on-armed); }
 #openGallery { margin-bottom: 10px; }
 
 /* Discord images tutorial */
@@ -492,7 +535,7 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
   overflow-y: auto;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--soft);
   font: 400 12px/1.5 Consolas, monospace;
   color: var(--muted);
   white-space: pre-wrap;
@@ -502,6 +545,113 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 }
 .steps { margin: 6px 0 10px; padding-left: 20px; color: var(--muted); line-height: 1.55; }
 .steps li { margin-bottom: 4px; }
-.steps code, .modal-card.tutorial .hint code { font: 12px Consolas, monospace; color: var(--text, #fff); background: rgba(255, 255, 255, 0.07); padding: 1px 5px; border-radius: 4px; }
+.steps code, .modal-card.tutorial .hint code { font: 12px Consolas, monospace; color: var(--text, #fff); background: var(--chip); padding: 1px 5px; border-radius: 4px; }
 
 .button-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 10px; }
+/* Pictures of the theme or of the person (src/look.js). They live inside the preset gallery and the
+   waiting screen, which cover the window completely: they never share it with the console picture. */
+.scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.scene img { position: absolute; display: block; }
+.scene img:not([src]) { display: none; }
+.scene-bg {
+  --m: calc(var(--pic-blur, 0) * -2px); /* the blur fades the edges: they stay outside the window */
+  inset: var(--m);
+  width: calc(100% - 2 * var(--m));
+  height: calc(100% - 2 * var(--m));
+  object-fit: cover;
+  filter: blur(calc(var(--pic-blur, 0) * 1px));
+}
+.scene-dim { position: absolute; inset: 0; background: var(--wall-b); opacity: 0; }
+body.has-bg .scene-dim { opacity: var(--pic-dim, 0.6); }
+.scene-char { z-index: 1; bottom: 0; object-fit: contain; object-position: 50% 100%; opacity: var(--pic-opacity, 1); }
+
+body.has-bg .gallery, body.has-char .gallery { background: radial-gradient(ellipse at 50% 40%, var(--wall-a), var(--wall-b)); }
+/* The character has its own room, so nothing covers it. */
+.gallery { padding-left: var(--room-l, 0px); padding-right: var(--room-r, 0px); }
+.empty { padding-left: calc(24px + var(--room-l, 0px)); padding-right: calc(24px + var(--room-r, 0px)); }
+body.waiting .bar { left: calc(50% + (var(--room-l, 0px) - var(--room-r, 0px)) / 2); }
+body.waiting .banner, body.gallery-open .banner { right: calc(16px + var(--room-r, 0px)); }
+
+/* Over a picture, texts keep some of the background color behind them, however little of it is covered. */
+body.has-bg .scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--wall-b), transparent 110px, transparent calc(100% - 110px), var(--wall-b));
+  opacity: 0.85;
+}
+body.has-bg .gallery-brand, body.has-bg .gallery-foot, body.has-bg .gallery-title { color: var(--text); }
+body.has-bg .gallery-title {
+  align-self: flex-start;
+  margin-left: max(48px, calc(50% - 600px));
+  max-width: calc(100% - 96px);
+  padding: 2px 14px;
+  border-radius: 10px;
+}
+body.has-bg .gallery-title:not(:empty), body.has-bg .empty-box { background: color-mix(in srgb, var(--wall-b) 82%, transparent); }
+body.has-bg .empty-box { padding: 26px 34px; border-radius: 18px; }
+body.has-bg .empty p { color: var(--text); }
+body.has-bg .gallery .text-btn, body.has-bg .gallery-head .icon-btn, body.has-bg .tile.add .tile-art { background-color: var(--surface); }
+body.has-bg .gallery-head .icon-btn:hover, body.has-bg .gallery .text-btn:hover { background: linear-gradient(var(--btn-hover), var(--btn-hover)), var(--surface-solid); }
+
+/* Small picture for notices. Only while the menus or the waiting screen cover the console. */
+.notice-pic { display: none; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.toast .notice-pic { width: 26px; height: 26px; border-radius: 50%; margin-left: -6px; }
+body.has-notice.waiting .notice-pic[src], body.has-notice.gallery-open .notice-pic[src] { display: block; }
+body.has-notice.waiting .notice-pic[src] + .material-symbols-outlined,
+body.has-notice.gallery-open .notice-pic[src] + .material-symbols-outlined { display: none; }
+
+/* Theme picker */
+.theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin-bottom: 14px; }
+.theme-btn {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.theme-btn:hover, .theme-btn[aria-pressed="true"] { color: var(--text); }
+.theme-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.theme-btn > span { display: block; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.theme-art {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: end;
+  align-items: center;
+  gap: 5px;
+  height: 54px;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.theme-art i { display: block; height: 5px; border-radius: 3px; }
+.theme-art i:nth-child(1) { grid-column: 1 / -1; width: 70%; }
+.theme-art i:nth-child(3) { width: 16px; height: 9px; border-radius: 5px; }
+.theme-btn[aria-pressed="true"] .theme-art { box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--accent); }
+.theme-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* Own pictures */
+.look-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 40%, var(--wall-a), var(--wall-b));
+}
+.look-preview .scene-bg { --m: calc(var(--pic-blur, 0) * -0.5px); filter: blur(calc(var(--pic-blur, 0) * 0.25px)); }
+.look-tiles { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.look-tiles i { width: 34px; height: 34px; border-radius: 6px; background: var(--surface-solid); border: 1px solid var(--line); }
+.look-tiles i:first-child { box-shadow: 0 0 0 2px var(--accent); }
+.slot { padding: 10px 0 4px; border-top: 1px solid var(--line); }
+.slot-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.slot-head b { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+.slot-head .text-btn { padding: 6px 11px; font-size: 13px; }
+.slot-thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
+.slot select { margin-top: 5px; }
