@@ -48,6 +48,13 @@ Watch, hear and record your game console on your PC with a USB capture card.
 
 **Search terms** (up to 7): capture card, console viewer, game capture, HDMI capture, record gameplay, USB capture, screen recorder
 
+**What's new in this version** (1.2.0)
+
+- The control bar and the notices no longer end up in recordings made with OpenClips. They don't show in screen sharing or Windows screenshots either.
+- If you use OpenClips, the record button and the R key record with it, so only one app records.
+- When you record in a window with OpenClips, OpenCapture offers full screen, where the video is sharper.
+- Fixed: OpenClips closed together with OpenCapture when it had been opened from Settings.
+
 ## Español (es)
 
 **Description**
@@ -79,6 +86,13 @@ Mira, escucha y graba tu consola en la PC con una capturadora USB.
 
 **Search terms**: capturadora, consola en PC, grabar consola, capturadora HDMI, grabar juegos, captura USB, grabador
 
+**What's new in this version** (1.2.0)
+
+- La barra de controles y los avisos ya no salen en las grabaciones hechas con OpenClips. Tampoco se ven al compartir pantalla ni en las capturas de Windows.
+- Si usas OpenClips, el botón de grabar y la tecla R graban con ella, para que solo grabe una app.
+- Si grabas en ventana con OpenClips, OpenCapture te ofrece pasar a pantalla completa, donde el video sale más nítido.
+- Corregido: OpenClips se cerraba junto con OpenCapture si la habías abierto desde Ajustes.
+
 ## Français (fr)
 
 **Description**
@@ -109,6 +123,13 @@ OpenCapture est une application indépendante. Elle n'est ni affiliée à un fab
 Regardez, écoutez et enregistrez votre console sur votre PC avec une carte d'acquisition USB.
 
 **Search terms**: carte d'acquisition, console sur PC, enregistrer console, capture HDMI, enregistrer jeux, capture USB, enregistreur
+
+**What's new in this version** (1.2.0)
+
+- La barre de commandes et les avis n'apparaissent plus dans les enregistrements faits avec OpenClips, ni dans le partage d'écran ou les captures d'écran de Windows.
+- Si vous utilisez OpenClips, le bouton d'enregistrement et la touche R enregistrent avec elle : une seule application enregistre.
+- Lors d'un enregistrement en fenêtre avec OpenClips, OpenCapture propose le plein écran, où la vidéo est plus nette.
+- Corrigé : OpenClips se fermait en même temps qu'OpenCapture si elle avait été ouverte depuis les Paramètres.
 
 ## Submission options
 
