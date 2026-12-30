@@ -60,6 +60,8 @@
     ['Galería de preajustes', 'Preset gallery', 'Galerie de préréglages'],
     ['Guardar todos los preajustes en un archivo', 'Save all presets to a file', 'Enregistrer tous les préréglages dans un fichier'],
     ['Exportar', 'Export', 'Exporter'],
+    ['Abrir carpeta de imágenes', 'Open pictures folder', 'Ouvrir le dossier des images'],
+    ['Las imágenes que elegiste para tus preajustes', 'The pictures you chose for your presets', 'Les images choisies pour vos préréglages'],
     ['Agregar preajustes desde un archivo', 'Add presets from a file', 'Ajouter des préréglages depuis un fichier'],
     ['Importar', 'Import', 'Importer'],
     ['Preajuste', 'Preset', 'Préréglage'],

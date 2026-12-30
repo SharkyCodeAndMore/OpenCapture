@@ -1,0 +1,144 @@
+// Checks the pictures of the presets as files (src/presetimages.js): first the files alone, then in the app.
+// Run: npm run test:presets
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const { PresetImages, baseName } = require('../src/presetimages');
+
+const PORT = 9379;
+const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-presets-'));
+const OUT = path.join(DIR, 'out', 'Preajustes');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(what, check, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { const v = await check(); if (v) return v; await sleep(60); }
+  throw new Error('Timed out: ' + what);
+}
+let failed = false;
+const step = async (name, fn) => {
+  try { await fn(); console.log('ok   ' + name); } catch (err) { failed = true; console.log('FAIL ' + name + '\n     ' + err.message); }
+};
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+function launch() {
+  const app = spawn(require('electron'), ['.', `--remote-debugging-port=${PORT}`], {
+    cwd: path.join(__dirname, '..'), stdio: 'ignore',
+    env: { ...process.env, SV_SELFTEST: 'hold', SV_LANG: 'en', SV_CLIPS: DIR, SV_OUT: path.join(DIR, 'out'), SV_THEMES: path.join(DIR, 'themes'), TEMP: DIR, TMP: DIR },
+  });
+  app.gone = new Promise((r) => app.once('exit', r));
+  return app;
+}
+async function open() {
+  const url = (await until('the window', async () => {
+    try { return (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((p) => p.type === 'page' && p.url.includes('index.html')); } catch { return null; }
+  }, 30000)).webSocketDebuggerUrl;
+  const ws = new WebSocket(url), waiting = new Map();
+  let id = 0;
+  ws.onmessage = (m) => { const r = JSON.parse(m.data); if (waiting.has(r.id)) { waiting.get(r.id)(r); waiting.delete(r.id); } };
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  const page = async (expression) => {
+    const r = await new Promise((ok) => { waiting.set(++id, ok); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
+    if (!r.result || r.result.exceptionDetails) throw new Error(r.result?.exceptionDetails?.exception?.description || 'error in the window');
+    return r.result.result.value;
+  };
+  await until('the presets', () => page("typeof presetsReady !== 'undefined' && document.readyState === 'complete' && presetsReady.then(() => true)").catch(() => false));
+  return page;
+}
+
+(async () => {
+  await step('the files alone', async () => {
+    const trashed = [];
+    const p = new PresetImages(path.join(DIR, 'alone'), async (f) => { trashed.push(path.basename(f)); fs.unlinkSync(f); });
+    assert.strictEqual(await p.save('Zelda: Link?', PNG), 'Zelda- Link-.png');
+    assert.strictEqual(await p.save('Zelda: Link?', PNG), 'Zelda- Link- (2).png');
+    assert.strictEqual(await p.rename('Zelda- Link- (2).png', 'Zelda: Link?'), 'Zelda- Link- (2).png');
+    assert.strictEqual(await p.rename('Zelda- Link- (2).png', 'Metroid'), 'Metroid.png');
+    assert.strictEqual(await p.rename('Metroid.png', 'METROID'), 'METROID.png');
+    assert.deepStrictEqual(await p.read(['METROID.png', 'gone.png', '../x.png']), { 'METROID.png': PNG });
+    fs.writeFileSync(path.join(DIR, 'alone', 'fake.png'), 'not a picture');
+    assert.deepStrictEqual(await p.read(['fake.png']), {});
+    fs.writeFileSync(path.join(DIR, 'outside.png'), 'x');
+    await p.remove(['../outside.png', 'METROID.png']);
+    assert.deepStrictEqual(trashed, ['METROID.png']);
+    for (const bad of ['data:text/html;base64,AAAA', 'data:image/png;base64,AAAA', null]) await assert.rejects(p.save('x', bad));
+    await assert.rejects(p.rename('../outside.png', 'x'));
+    assert.deepStrictEqual(['CON', ' ', 'a...'].map(baseName), ['_CON', '_', 'a']);
+  });
+  let app = launch();
+  try {
+    let page = await open();
+    const stored = () => page("JSON.parse(localStorage.getItem(PRESET_KEY))");
+    const files = () => { try { return fs.readdirSync(OUT).sort(); } catch { return []; } };
+    await step('pictures of older versions become files, and look the same', async () => {
+      await page(`localStorage.setItem(PRESET_KEY, JSON.stringify([
+        { id: 'a', name: 'Old one', color: { vibrance: 10 }, icon: { image: '${PNG}' } },
+        { id: 'b', name: 'Symbol', color: {}, icon: { symbol: 'star', bg: '#e5484d' } }])); 0`);
+      await sleep(1500); // Chromium writes localStorage to disk
+      await page('location.reload(); 0').catch(() => {});
+      await sleep(1000);
+      page = await open();
+      await until('the file', () => files().length === 1);
+      assert.deepStrictEqual(files(), ['Old one.png']);
+      const list = await until('stored', async () => { const s = await stored(); return s[0].icon.file && s; });
+      assert.deepStrictEqual(list[0], { id: 'a', name: 'Old one', color: { vibrance: 10 }, icon: { file: 'Old one.png' } });
+      assert.deepStrictEqual(list[1].icon, { symbol: 'star', bg: '#e5484d' });
+      assert.strictEqual(await page('presets[0].icon.image'), PNG);
+    });
+    await step('a new picture is saved at 512 px, with the name of the preset', async () => {
+      await page(`(async () => {
+        openGallery(); openEditor(null);
+        const c = document.createElement('canvas'); c.width = 1200; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#08f'; g.fillRect(0, 0, 1200, 800);
+        const blob = await new Promise((r) => c.toBlob(r));
+        await $('editorFile').onchange({ target: { files: [new File([blob], 'x.png')], value: '' } });
+        $('editorName').value = 'New one'; await $('editorSave').onclick();
+      })()`);
+      assert.deepStrictEqual(files(), ['New one.webp', 'Old one.png']);
+      assert.strictEqual(await page("(async () => { const i = new Image(); i.src = presets[2].icon.image; await i.decode(); return i.width + 'x' + i.height; })()"), '512x512');
+      assert.strictEqual((await stored())[2].icon.image, undefined);
+      assert.strictEqual(await page("$('galleryRow').children[2].querySelector('img').naturalWidth"), 512);
+    });
+    await step('renaming the preset renames its file', async () => {
+      await page("(async () => { openEditor(presets[2]); $('editorName').value = 'Better name'; await $('editorSave').onclick(); })()");
+      assert.deepStrictEqual(files(), ['Better name.webp', 'Old one.png']);
+      assert.strictEqual((await stored())[2].icon.file, 'Better name.webp');
+    });
+    await step('the backup carries the pictures, and reading it back turns them into files', async () => {
+      const r = await page(`(async () => {
+        const all = presets.map((p) => (p.icon && p.icon.file ? { ...p, icon: { ...p.icon, file: undefined } } : p));
+        const clean = JSON.parse(JSON.stringify(all)).map(cleanPreset);
+        await storeImages(clean);
+        return clean.map((p) => [!!p.icon.image, p.icon.file || '']);
+      })()`);
+      assert.deepStrictEqual(r, [[true, 'Old one (2).png'], [false, ''], [true, 'Better name (2).webp']]);
+      for (const f of ['Old one (2).png', 'Better name (2).webp']) fs.unlinkSync(path.join(OUT, f));
+    });
+    await step('choosing an icon or deleting the preset puts its file in the Recycle Bin', async () => {
+      await page("(async () => { openEditor(presets[0]); $('editorClearImage').onclick(); await $('editorSave').onclick(); })()");
+      await until('the first', () => files().join() === 'Better name.webp');
+      await page('deletePreset(presets[2]); 0');
+      await until('the second', () => files().length === 0);
+    });
+    await step('after closing, the picture comes from the file, also if the person changed it', async () => {
+      await page(`(async () => { presets[0].icon = { image: '${PNG}' }; await storeImages(presets); savePresets(); })()`);
+      assert.deepStrictEqual(files(), ['Old one.png']);
+      await page('location.reload(); 0').catch(() => {});
+      await sleep(1000);
+      page = await open();
+      assert.strictEqual(await page('presets[0].icon.image'), PNG);
+      fs.unlinkSync(path.join(OUT, 'Old one.png'));
+      await page('location.reload(); 0').catch(() => {});
+      await sleep(1000);
+      page = await open();
+      assert.strictEqual(await page('presets[0].icon.image'), undefined); // no picture: the icon shows instead
+      assert.strictEqual(await page("openGallery(), $('galleryRow').children[0].querySelectorAll('.material-symbols-outlined').length"), 1);
+      assert.strictEqual((await stored())[0].icon.file, 'Old one.png'); // and it comes back if the file does
+    });
+  } catch (err) { failed = true; console.log('FAIL ' + err.message); }
+  app.kill();
+  await Promise.race([app.gone, sleep(5000)]);
+  await sleep(500);
+  try { fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {}
+  process.exit(failed ? 1 : 0);
+})();

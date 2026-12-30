@@ -42,7 +42,7 @@ if ('brightness' in settings || 'saturation' in settings || 'contrast' in settin
 const persist = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 const CAPTURE_HINT = /ugreen|capture|hdmi|usb video|usb3|cam link|elgato|avermedia|game/i;
-const FOLDERS = { recordings: 'Grabaciones', shots: 'Capturas' };
+const FOLDERS = { recordings: 'Grabaciones', shots: 'Capturas', presets: 'Preajustes' };
 
 const video = $('video');
 const colorView = new ColorView(video, $('colorView'));
@@ -183,7 +183,8 @@ async function reportPresence() {
 // Preset image for Discord: its image or its icon with color, as a 256 px PNG.
 const imageUrlCache = new Map();
 async function presetImageUrl(p) {
-  const key = JSON.stringify(p.icon);
+  await presetsReady;
+  const key = (p.icon && p.icon.image) || JSON.stringify(p.icon);
   if (imageUrlCache.has(key)) return imageUrlCache.get(key);
   try {
     const blob = await presetImagePng(p);
@@ -928,17 +929,48 @@ function loadPresets() {
     }));
   } catch { presets = []; }
 }
+// Own pictures are files (src/presetimages.js). Here icon.file is the name of the file and icon.image
+// the picture itself, which is only stored with the preset if the file couldn't be written.
+const usedImages = (list) => (Array.isArray(list) ? list : []).map((p) => p && p.icon && p.icon.file).filter(Boolean);
 function savePresets() {
   try {
-    localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+    let before = [];
+    try { before = usedImages(JSON.parse(localStorage.getItem(PRESET_KEY) || '[]')); } catch {}
+    localStorage.setItem(PRESET_KEY, JSON.stringify(presets.map((p) => (p.icon && p.icon.file ? { ...p, icon: { ...p.icon, image: undefined } } : p))));
+    const now = new Set(usedImages(presets));
+    const unused = before.filter((f) => !now.has(f));
+    if (unused.length) window.api.presetImagesRemove(unused);
     return true;
   } catch {
     toast('No se pudo guardar: la imagen es demasiado grande', 'error', true);
     return false;
   }
 }
+// Writes the pictures that aren't files yet, and gives the others the name of their preset.
+async function storeImages(list) {
+  for (const p of list) {
+    if (!p.icon) continue;
+    try {
+      if (p.icon.file) p.icon.file = await window.api.presetImageRename(p.icon.file, p.name);
+      else if (p.icon.image) p.icon.file = await window.api.presetImageSave(p.name, p.icon.image);
+    } catch (err) { console.error('Preset picture:', err.message); }
+  }
+}
+async function readImages() {
+  const missing = presets.filter((p) => p.icon && p.icon.file && !p.icon.image);
+  if (!missing.length) return;
+  const images = await window.api.presetImages(usedImages(missing));
+  for (const p of missing) if (images[p.icon.file]) p.icon.image = images[p.icon.file];
+}
 const findPreset = (id) => presets.find((p) => p.id === id);
 loadPresets();
+// Up to 1.2 the pictures were inside the presets: the first window turns them into files.
+const presetsReady = (async () => {
+  await readImages();
+  if (SLOT !== 1 || !presets.some((p) => p.icon && p.icon.image && !p.icon.file)) return;
+  await storeImages(presets.filter((p) => p.icon && p.icon.image && !p.icon.file));
+  savePresets();
+})().catch((err) => console.error('Preset pictures:', err.message));
 // Older versions didn't store the game name: take it from the chosen preset.
 if (!settings.gameName && findPreset(settings.presetId)) settings.gameName = findPreset(settings.presetId).name;
 
@@ -1225,7 +1257,7 @@ function renderEditorIcon() {
   $('editorClearImage').classList.toggle('hidden', !draftIcon.image);
 }
 
-// Own image: cropped to a centered square and scaled down to 256 px.
+// Own image: cropped to a centered square and scaled down to 512 px.
 $('editorImage').onclick = () => $('editorFile').click();
 $('editorFile').onchange = async (e) => {
   const file = e.target.files[0];
@@ -1235,34 +1267,39 @@ $('editorFile').onchange = async (e) => {
     const bmp = await createImageBitmap(file);
     const side = Math.min(bmp.width, bmp.height);
     const c = document.createElement('canvas');
-    c.width = c.height = 256;
+    c.width = c.height = Math.min(512, side);
     const ctx = c.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
+    ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, c.width, c.height);
     bmp.close();
-    draftIcon = { ...draftIcon, image: c.toDataURL('image/webp', 0.9) };
+    draftIcon = { ...draftIcon, file: undefined, image: c.toDataURL('image/webp', 0.9) };
     renderEditorIcon();
   } catch {
     toast('No se pudo abrir esa imagen', 'error', true);
   }
 };
-$('editorClearImage').onclick = () => { delete draftIcon.image; renderEditorIcon(); };
+$('editorClearImage').onclick = () => { delete draftIcon.image; delete draftIcon.file; renderEditorIcon(); };
 
-$('editorSave').onclick = () => {
+let savingPreset = false;
+$('editorSave').onclick = async () => {
+  if (savingPreset) return;
   const name = $('editorName').value.trim();
   if (!name) { $('editorName').focus(); return toast('Escribe un nombre', 'edit'); }
   const clash = presets.find((x) => x !== editing && x.name.toLowerCase() === name.toLowerCase());
   if (clash) return toast('Ya tienes un preajuste con ese nombre', 'error', true);
-  let p = editing;
+  const target = editing, icon = draftIcon;
+  savingPreset = true;
+  await storeImages([{ name, icon }]).finally(() => { savingPreset = false; });
+  let p = target && (findPreset(target.id) || target); // another window may have reloaded the list
   if (p) {
     p.name = name;
-    p.icon = draftIcon;
+    p.icon = icon;
   } else {
-    p = { id: newId(), name, color: { ...settings.color }, icon: draftIcon };
+    p = { id: newId(), name, color: { ...settings.color }, icon };
     presets.push(p);
   }
   if (!savePresets()) return;
-  if (settings.presetId === p.id || !editing) applyPreset(p);
+  if (settings.presetId === p.id || !target) applyPreset(p);
   reportPresence();
   fillPresets();
   galleryIndex = presets.indexOf(p);
@@ -1286,6 +1323,7 @@ $('editorName').onkeydown = (e) => { if (e.key === 'Enter') $('editorSave').clic
 window.addEventListener('storage', (e) => {
   if (e.key !== PRESET_KEY) return;
   loadPresets();
+  readImages().then(() => { if (galleryOpen()) renderGallery(); }, () => {});
   fillPresets();
   if (galleryOpen()) renderGallery();
 });
@@ -1436,7 +1474,9 @@ function cleanPreset(p) {
 }
 $('presetsExport').onclick = async () => {
   if (!presets.length) return toast('Todavía no tienes preajustes', 'info');
-  const json = JSON.stringify({ app: 'OpenCapture', kind: 'presets', version: 1, presets }, null, 1);
+  // The backup carries the pictures inside, so it is a single file and older versions can read it.
+  const all = presets.map((p) => (p.icon && p.icon.file ? { ...p, icon: { ...p.icon, file: undefined } } : p));
+  const json = JSON.stringify({ app: 'OpenCapture', kind: 'presets', version: 1, presets: all }, null, 1);
   const file = await window.api.exportPresets(json);
   if (file) toast(t('{n} preajustes exportados', { n: presets.length }), 'download');
 };
@@ -1452,6 +1492,7 @@ $('presetsImport').onclick = async () => {
   } catch { return toast('El archivo no es de preajustes de OpenCapture', 'error', true); }
   const clean = list.map(cleanPreset).filter(Boolean);
   if (!clean.length) return toast('El archivo no tiene preajustes', 'error', true);
+  await storeImages(clean);
   const before = presets.map((p) => ({ ...p }));
   let added = 0, updated = 0;
   for (const p of clean) {
@@ -1466,6 +1507,8 @@ $('presetsImport').onclick = async () => {
   if (updated) parts.push(t('{n} actualizados', { n: updated }));
   toast(t('Preajustes importados: {list}', { list: parts.join(', ') }), 'upload');
 };
+
+$('presetsFolder').onclick = () => window.api.openFolder(FOLDERS.presets);
 
 // Tutorial for setting up the image storage.
 const tutorial = $('tutorial');
@@ -1787,6 +1830,8 @@ async function selftest() {
   window.api.updateStatus().then(showUpdate);
   window.api.openClipsState().then(showClips);
   $('rootPath').textContent = appInfo.outputRoot;
+  if (appInfo.name !== 'OpenCapture') document.title = document.title.replace('OpenCapture', appInfo.name); // the test app
+  await presetsReady;
   applyVolume();
   if (!appInfo.selftest) openGallery();
   wake();

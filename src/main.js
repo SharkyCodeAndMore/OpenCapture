@@ -7,9 +7,12 @@ const { Worker } = require('worker_threads');
 const { DiscordPresence } = require('./discord');
 const I18N = require('./i18n');
 const { ThemeStore, sharedFolder } = require('./themes');
+const { PresetImages } = require('./presetimages');
 const t = I18N.t;
 
-const APP_NAME = 'OpenCapture';
+// The test app (npm run dist:test) is a separate app: its own name, settings and files, and no updates.
+const { testBuild: TEST = '' } = require('../package.json');
+const APP_NAME = TEST || 'OpenCapture';
 const OLD_NAME = 'Switch Viewer';
 const SELFTEST = process.env.SV_SELFTEST || '';
 const SELFTEST_WINDOWS = Number(process.env.SV_WINDOWS || 1);
@@ -31,7 +34,7 @@ const STORE = !!process.windowsStore || (!!SELFTEST && !!process.env.SV_STORE);
 
 // Same ID as the installer shortcut, so the taskbar uses the OpenCapture icon.
 if (process.platform !== 'win32') migrateFromOldName();
-else if (!STORE) app.setAppUserModelId('local.switchviewer.app');
+else if (!STORE) app.setAppUserModelId(TEST ? 'local.ocetest.app' : 'local.switchviewer.app');
 
 // The app used to be called "Switch Viewer": the first time, its settings and saved files are brought over.
 function migrateFromOldName() {
@@ -101,7 +104,7 @@ function createWindow() {
   while (used.has(slot)) slot++;
 
   const win = new BrowserWindow({
-    icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    icon: TEST ? undefined : path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), // the test app uses the one of its .exe
     width: 1280,
     height: 720,
     useContentSize: true,
@@ -431,7 +434,7 @@ function checkUpdates() {
 }
 function setupUpdater() {
   if (STORE) { update.state = 'store'; return; }
-  if (!app.isPackaged || SELFTEST) { update.state = 'dev'; return; }
+  if (!app.isPackaged || SELFTEST || TEST) { update.state = 'dev'; return; }
   try { ({ autoUpdater } = require('electron-updater')); } catch { update.state = 'dev'; return; }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = false; // turned on only after the signature is checked
@@ -569,6 +572,14 @@ ipcMain.handle('presets:import', async (e) => {
   return { text: fs.readFileSync(file, 'utf8') };
 });
 
+// ---------- Preset pictures ----------
+
+const presetImages = new PresetImages(path.join(outputRoot(), 'Preajustes'), (file) => shell.trashItem(file));
+ipcMain.handle('preset-images:read', (e, files) => presetImages.read(files));
+ipcMain.handle('preset-images:save', (e, name, image) => presetImages.save(name, image));
+ipcMain.handle('preset-images:rename', (e, file, name) => presetImages.rename(file, name));
+ipcMain.handle('preset-images:remove', (e, files) => presetImages.remove(files));
+
 // ---------- Themes ----------
 // Shared with OpenRack and OpenClips through one folder (src/themes.js has the rules).
 // Tests use their own folder and never touch the person's.
@@ -682,6 +693,7 @@ ipcMain.handle('app:info', (e) => ({
   platform: process.platform,
   hud: HUD,
   store: STORE,
+  name: APP_NAME,
   version: app.getVersion(),
   slot: entryOf(e) ? entryOf(e).slot : 1,
 }));
@@ -747,7 +759,8 @@ const clipsFile = (name) => path.join(SELFTEST
   ? process.env.SV_CLIPS || path.join(app.getPath('temp'), 'opencapture-selftest-clips')
   : path.join(app.getPath('appData'), 'OpenClips'), name);
 
-const statusFile = () => path.join(app.getPath('userData'), 'estado.json');
+// OpenClips only looks in OpenCapture's folder, so the test app writes there too.
+const statusFile = () => path.join(TEST && !SELFTEST ? path.join(app.getPath('appData'), 'OpenCapture') : app.getPath('userData'), 'estado.json');
 let lastStatus = '';
 function writeStatus() {
   const list = [...windows.values()].filter((w) => w.hwnd && !w.win.isDestroyed()).sort((a, b) => a.slot - b.slot);
