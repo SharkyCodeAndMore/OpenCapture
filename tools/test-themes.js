@@ -46,7 +46,8 @@ function png(w, h) {
 }
 const read = (buf) => readTheme(buf).then((r) => r.theme);
 const refuses = (buf, code, what) => assert.rejects(readTheme(buf), (e) => e.code === code, what);
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'oc-themes-'));
+const temps = [];
+const temp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-themes-')); temps.push(d); return d; };
 const official = path.join(__dirname, '..', 'src', 'themes');
 
 const tests = {
@@ -197,5 +198,6 @@ const tests = {
   for (const [name, fn] of Object.entries(tests)) {
     try { await fn(); console.log('ok   ' + name); } catch (err) { failed++; console.log(`FAIL ${name}\n${err.stack}`); }
   }
+  for (const d of temps) fs.rmSync(d, { recursive: true, force: true });
   process.exit(failed ? 1 : 0);
 })();
