@@ -104,6 +104,28 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
       await is('idle', { disabled: false, on: false });
       assert.deepStrictEqual(orders(), ['--grabar', '--detener']);
     });
+    await step('recording in a window offers full screen, once per recording, and not after "Don\'t show again"', async () => {
+      const hint = () => one("$('banner').classList.contains('hidden') ? '' : $('bannerTitle').textContent");
+      const record = async () => { await press(); await is('waiting', { waiting: true }); say(A, 'yes'); await is('on', { on: true }); };
+      const stop = async () => { say(A, 'saving'); await is('off', { on: false }); await idle(); await is('ready', { disabled: false }); };
+      const click = (n) => one(`$('bannerActions').children[${n}].click(); 0`);
+      await one("localStorage.removeItem('oc-window-hint'); 0"); // the profile of the tests is kept between runs
+      await until('the bar to float', () => one("$('banner').ownerDocument !== document"));
+      await record();
+      assert.strictEqual(await hint(), 'Recording in a window');
+      await stop();
+      assert.strictEqual(await hint(), '', 'it goes away when the recording ends');
+      await record(); await click(0);
+      await until('full screen', () => one('isFullscreen()'));
+      assert.strictEqual(await hint(), '');
+      await stop(); await record();
+      assert.strictEqual(await hint(), '', 'not in full screen');
+      await stop(); await one('window.api.setFullscreen(false)');
+      await until('the window', () => one('!isFullscreen()'));
+      await record(); await click(1); await stop(); await record();
+      assert.strictEqual(await hint(), '', 'not again');
+      await stop();
+    });
     await step('the R key does the same', async () => {
       await one(KEY);
       await until('--grabar', () => orders().includes('--grabar'));

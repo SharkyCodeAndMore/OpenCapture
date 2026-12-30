@@ -568,6 +568,8 @@ function waitForClips(on) {
 
 function showClips(state) {
   if (!state) return;
+  if (state.recording === 'yes' && clipsOrder) offerFullscreen();
+  if (state.recording !== 'yes') endWindowHint();
   clips = state;
   if (clips.recording === 'yes') { waitForClips(false); resumeClips = false; finishLookChange(); }
   updateIndicators();
@@ -575,6 +577,32 @@ function showClips(state) {
   if (!isRecording() && lateOffer) { const v = lateOffer; lateOffer = ''; offerUpdate(v); }
 }
 window.api.onOpenClipsState(showClips);
+
+// OpenClips copies the window at the size it has: in a small one the video comes out less sharp, with a bit of the
+// title bar. Offered only while the notices float, because otherwise this one would end up in the video.
+const WINDOW_HINT_KEY = 'oc-window-hint';
+let windowHint = null;
+const isFullscreen = () => innerWidth === screen.width && innerHeight === screen.height;
+function offerFullscreen() {
+  const banner = $('banner');
+  if (isFullscreen() || localStorage.getItem(WINDOW_HINT_KEY) === 'off' || banner.ownerDocument === document || !banner.classList.contains('hidden')) return;
+  showBanner({
+    icon: 'fullscreen',
+    title: t('Grabas en ventana'),
+    text: t('El video sale menos nítido que en pantalla completa. Este aviso no sale en el video.'),
+    actions: [
+      { label: t('Pantalla completa'), primary: true, onClick: () => { endWindowHint(); window.api.setFullscreen(true); } },
+      { label: t('No volver a avisar'), onClick: () => { endWindowHint(); localStorage.setItem(WINDOW_HINT_KEY, 'off'); } },
+    ],
+  });
+  windowHint = setTimeout(endWindowHint, 12000);
+}
+function endWindowHint() {
+  if (!windowHint) return;
+  clearTimeout(windowHint);
+  windowHint = null;
+  hideBanner();
+}
 
 // The signal is back: waits for OpenClips to finish the previous file and to see this window again
 // (it only looks at the one in front). If it was closed meanwhile, OpenCapture records.
@@ -839,7 +867,7 @@ $('retryBtn').onclick = () => queue(restart);
 video.ondblclick = () => window.api.toggleFullscreen();
 video.onclick = () => toggle(panel, false);
 
-window.api.onFullscreen((on) => setIcon($('fsBtn'), on ? 'fullscreen_exit' : 'fullscreen'));
+window.api.onFullscreen((on) => { setIcon($('fsBtn'), on ? 'fullscreen_exit' : 'fullscreen'); if (on) endWindowHint(); });
 
 function bindSetting(id, key, parse, after) {
   $(id).value = String(settings[key]);

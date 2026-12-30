@@ -80,6 +80,7 @@ What OpenCapture does with it:
 - Closing the window sends `--detener`. Changing the language or updating asks to stop the recording first.
 - OpenClips records what the window shows: OpenCapture hides its red recording mark and holds the update notice until the end.
 - On Windows, the control bar and the notices are in a separate see-through window owned by the main one (`src/hud.js`), so they stay out of the video. It never takes the focus. While Settings, the presets or another menu are open, they go back to the main window. `hwnd` is always the main window.
+- The window is recorded at the size it has. If a recording asked from OpenCapture starts outside full screen, OpenCapture offers to switch.
 
 ## 5. Each app leads to the other
 
