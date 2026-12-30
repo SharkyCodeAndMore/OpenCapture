@@ -122,7 +122,7 @@
           <button id="compareBtn" class="text-btn" title="Mantén presionado para ver la señal original (o mantén V)"><span class="material-symbols-outlined">compare</span> Comparar</button>
           <button id="imageReset" class="text-btn"><span class="material-symbols-outlined">restart_alt</span> Restablecer</button>
         </div>
-        <p class="hint" style="margin-top:8px">Doble clic en un control lo regresa a cero. Se aplica a lo que ves, a las capturas y a los clips de OpenClips; las grabaciones guardan la señal original.</p>
+        <p class="hint" style="margin-top:8px">Doble clic en un control lo regresa a cero. Se aplica a lo que ves, a las capturas y a lo que graba OpenClips; el grabador de OpenCapture guarda la señal original.</p>
       </div>
     </section>
 
@@ -138,6 +138,7 @@
 
     <section>
       <h3>Grabación</h3>
+      <p id="recordWith" class="hint"></p>
       <label>Calidad de video
         <select id="quality">
           <option value="0.6">Media (archivos ligeros)</option>
@@ -350,5 +351,6 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
   <script src="look.js"></script>
   <script src="renderer.js"></script>
   <script src="appearance.js"></script>
+  <script src="hud.js"></script>
 </body>
 </html>

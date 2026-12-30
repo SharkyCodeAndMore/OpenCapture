@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, session, powerSaveBlocker, dialog, s
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { Worker } = require('worker_threads');
 const { DiscordPresence } = require('./discord');
 const I18N = require('./i18n');
@@ -168,6 +168,8 @@ function createWindow() {
     win.setBounds({ x, y, width, height });
   });
 
+  attachHud(win, id);
+
   const sendFs = () => { if (!win.isDestroyed()) win.webContents.send('fullscreen-changed', win.isFullScreen()); writeStatus(); };
   win.on('enter-full-screen', sendFs);
   win.on('leave-full-screen', sendFs);
@@ -175,6 +177,8 @@ function createWindow() {
     clearTimeout(hangTimer);
     windows.delete(id);
     closeFilesOf(id); // if it closed while recording, the recording is kept
+    const clips = readClips();
+    if (clips && clips.hwnd === hwnd && clips.recording === 'yes') orderClips('--detener');
     notifyOthers(id); // its capture card is now free
     updatePresence();
   });
@@ -184,6 +188,70 @@ function createWindow() {
   }
   return win;
 }
+
+// ---------- Floating controls ----------
+// The bar and the notices go in a see-through window over the console picture (src/hud.js), so programs that
+// record this window, like OpenClips, don't get them. It never takes the keyboard: the window in front, for
+// Windows and for OpenClips, is always the console's.
+const HUD = process.platform === 'win32' && SELFTEST !== 'shots';
+
+// Chromium would take the console's window for covered by the see-through one, and stop drawing it.
+if (HUD) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
+function attachHud(win, id) {
+  let hud = null, wanted = false;
+  const alive = () => hud && !hud.isDestroyed();
+  const drop = () => { if (alive()) hud.destroy(); hud = null; wanted = false; };
+  const place = () => { if (alive() && !win.isDestroyed() && !win.isMinimized()) hud.setBounds(win.getContentBounds()); };
+
+  const apply = () => {
+    if (!alive() || win.isDestroyed()) return;
+    if (!wanted) { hud.setIgnoreMouseEvents(true); hud.hide(); return; }
+    if (win.isMinimized() || !win.isVisible()) return; // 'show' and 'restore' bring it later
+    place();
+    hud.showInactive();
+  };
+
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (!HUD || url !== 'about:blank' || frameName !== 'hud') return { action: 'deny' };
+    drop();
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        ...win.getContentBounds(),
+        parent: win, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, thickFrame: false,
+        roundedCorners: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+        focusable: false, skipTaskbar: true, title: APP_NAME,
+        webPreferences: { preload: undefined, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false },
+      },
+    };
+  });
+  win.webContents.on('did-create-window', (child) => {
+    hud = child;
+    hud.setMenu(null);
+    hud.setIgnoreMouseEvents(true);
+    hud.setContentProtection(true); // out of recordings of the whole screen too
+    hud.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // Alt+F4 or a stray close must not take the controls away from a window that is still open.
+    hud.on('closed', () => { if (hud === child) hud = null; });
+  });
+  for (const e of ['move', 'resize', 'maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) win.on(e, place);
+  for (const e of ['show', 'restore']) win.on(e, apply);
+  win.webContents.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) drop(); });
+  win.webContents.on('render-process-gone', drop);
+  win.on('closed', drop);
+
+  windows.get(id).hud = {
+    show(on) { wanted = on; apply(); },
+    mouse(on) { if (alive()) hud.setIgnoreMouseEvents(!on); },
+  };
+}
+
+ipcMain.on('hud:show', (e, on) => { const w = entryOf(e); if (w) w.hud.show(!!on); });
+// The see-through window only takes the mouse while it is over a control.
+ipcMain.on('hud:mouse', (e, on) => { const w = entryOf(e); if (w) w.hud.mouse(!!on); });
+// Clicking a control brings the console's window to the front, as when the controls were part of it.
+ipcMain.on('hud:focus', (e) => { const w = entryOf(e); if (w && !w.win.isDestroyed() && !w.win.isFocused()) w.win.focus(); });
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -199,6 +267,7 @@ if (!app.requestSingleInstanceLock()) {
     powerSaveBlocker.start('prevent-display-sleep');
     createWindow();
     setupUpdater();
+    if (process.platform === 'win32') setInterval(shareClips, 500);
     if (SELFTEST !== 'crash') setTimeout(recoverRecordings, 3000);
     for (let i = 1; i < SELFTEST_WINDOWS; i++) setTimeout(createWindow, 1500 * i);
   });
@@ -353,7 +422,7 @@ let autoUpdater = null;
 let verified = null; // { file, version, signature } of the update that passed the check
 const update = { state: 'idle', version: '', percent: 0 };
 function sendUpdate() {
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update-status', update);
+  sendToWindows('update-status', update);
 }
 function setUpdate(patch) { Object.assign(update, patch); sendUpdate(); }
 function checkUpdates() {
@@ -441,12 +510,12 @@ function notifyUpdate(version) {
   n.show();
 }
 function sendToWindows(channel, data) {
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(channel, data);
+  for (const { win } of windows.values()) if (!win.isDestroyed()) win.webContents.send(channel, data);
 }
 // Closes the app, installs silently and opens it again. Not while any window is recording.
 function installUpdate() {
   if (update.state !== 'ready' || !autoUpdater) return 'not-ready';
-  if (openFiles.size) return 'recording';
+  if (someWindowRecording()) return 'recording';
   setImmediate(() => autoUpdater.quitAndInstall(true, true));
   return 'ok';
 }
@@ -611,6 +680,7 @@ ipcMain.handle('app:info', (e) => ({
   selftest: SELFTEST,
   selftestSeconds: Number(process.env.SV_RECORD_SECONDS || 4), // tests: length of the recording
   platform: process.platform,
+  hud: HUD,
   store: STORE,
   version: app.getVersion(),
   slot: entryOf(e) ? entryOf(e).slot : 1,
@@ -625,7 +695,7 @@ ipcMain.on('app:lang', (e, lang) => {
   updatePresence();
 });
 ipcMain.handle('app:reload-all', () => {
-  if (openFiles.size) return 'recording'; // some window is recording
+  if (someWindowRecording()) return 'recording';
   for (const w of windows.values()) if (!w.win.isDestroyed()) w.win.webContents.reload();
 });
 
@@ -670,6 +740,12 @@ ipcMain.handle('link:open', async (e, url) => {
 //  - OpenCapture writes %APPDATA%\OpenCapture\estado.json with its windows, whether there is signal, and the game (preset).
 //  - OpenClips writes %APPDATA%\OpenClips\app.json with the path to its .exe.
 //  - "OpenClips.exe --guardar" asks OpenClips to save a clip.
+//  - "OpenClips.exe --grabar" and "--detener" start and stop a recording, if app.json says "grabar": true.
+//  - OpenClips writes %APPDATA%\OpenClips\estado.json with the window it captures and whether it is recording it.
+// Tests use their own folder, so they never reach the real OpenClips.
+const clipsFile = (name) => path.join(SELFTEST
+  ? process.env.SV_CLIPS || path.join(app.getPath('temp'), 'opencapture-selftest-clips')
+  : path.join(app.getPath('appData'), 'OpenClips'), name);
 
 const statusFile = () => path.join(app.getPath('userData'), 'estado.json');
 let lastStatus = '';
@@ -709,14 +785,14 @@ function versionAtLeast(v, min) {
 // it counts as not installed. Without app.json, look in the usual folder (old version).
 function openClipsInfo() {
   let info = null;
-  try { info = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'OpenClips', 'app.json'), 'utf8')); } catch {}
+  try { info = JSON.parse(fs.readFileSync(clipsFile('app.json'), 'utf8')); } catch {}
   if (info) {
     const exe = typeof info.exe === 'string' && /OpenClips\.exe$/i.test(info.exe) && fs.existsSync(info.exe) ? info.exe : '';
     const version = String(info.version || '');
-    return { exe, version, canSave: !!exe && versionAtLeast(version, OPENCLIPS_MIN) };
+    return { exe, version, canSave: !!exe && versionAtLeast(version, OPENCLIPS_MIN), canRecord: !!exe && info.grabar === true };
   }
   const old = path.join(app.getPath('home'), 'OpenClips', 'OpenClips.exe');
-  return { exe: fs.existsSync(old) ? old : '', version: '', canSave: false };
+  return { exe: !SELFTEST && fs.existsSync(old) ? old : '', version: '', canSave: false, canRecord: false };
 }
 const openClipsExe = () => openClipsInfo().exe;
 function openClipsRunning() {
@@ -729,12 +805,15 @@ function openClipsRunning() {
 }
 ipcMain.handle('openclips:status', async () => {
   const info = openClipsInfo();
-  return { installed: !!info.exe, version: info.version, canSave: info.canSave, running: info.exe ? await openClipsRunning() : false };
+  return { installed: !!info.exe, version: info.version, canSave: info.canSave, canRecord: info.canRecord, running: info.exe ? await openClipsRunning() : false };
 });
 ipcMain.handle('openclips:open', () => {
   const exe = openClipsExe();
   if (!exe) return false;
-  execFile(exe, [], { windowsHide: false }).unref();
+  // Detached: otherwise Windows would close OpenClips along with OpenCapture.
+  const child = spawn(exe, [], { detached: true, stdio: 'ignore' });
+  child.on('error', () => {});
+  child.unref();
   return true;
 });
 ipcMain.handle('openclips:save', async () => {
@@ -744,6 +823,120 @@ ipcMain.handle('openclips:save', async () => {
   if (!(await openClipsRunning())) return 'closed';
   execFile(info.exe, ['--guardar'], { windowsHide: true }).unref();
   return 'ok';
+});
+
+// ---------- Recording with OpenClips ----------
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function isAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; }
+}
+
+// What OpenClips says it is doing: { hwnd, recording: 'no' | 'yes' | 'saving' }, or null if it isn't open.
+let clipsNow = null;
+let clipsHalf = false; // the last read caught the file while it was being written
+let clipsGone = ''; // file left over from an OpenClips that turned out to be closed
+function readClips() {
+  clipsHalf = false;
+  let text, stamp;
+  try {
+    stamp = fs.statSync(clipsFile('estado.json')).mtimeMs;
+    text = fs.readFileSync(clipsFile('estado.json'), 'utf8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return (clipsNow = null);
+    text = '';
+  }
+  let s = null;
+  try { s = JSON.parse(text); } catch {}
+  if (!s || !Number.isInteger(s.pid) || s.pid <= 0) {
+    clipsHalf = true; // it is read again soon; meanwhile, the last known state holds
+    return (clipsNow = clipsNow && isAlive(clipsNow.pid) ? clipsNow : null);
+  }
+  const id = `${s.pid} ${stamp}`;
+  if (id === clipsGone || !isAlive(s.pid)) return (clipsNow = null);
+  const recording = ['yes', 'saving'].includes(s.recording) ? s.recording : 'no';
+  return (clipsNow = { id, pid: s.pid, hwnd: Number(s.hwnd) || 0, recording });
+}
+async function readClipsWhole() {
+  for (let i = 0; i < 6; i++) {
+    const s = readClips();
+    if (!clipsHalf) return s;
+    await sleep(50);
+  }
+  return clipsNow;
+}
+
+const isOurWindow = (hwnd) => !!hwnd && [...windows.values()].some((w) => w.hwnd === hwnd);
+function someWindowRecording() {
+  const s = readClips();
+  return openFiles.size > 0 || !!(s && s.recording === 'yes' && isOurWindow(s.hwnd));
+}
+
+// What each window needs to know. "here" means OpenClips is capturing that window.
+function clipsFor(entry) {
+  const here = !!clipsNow && clipsNow.hwnd === entry.hwnd;
+  return { open: !!clipsNow, here, recording: here ? clipsNow.recording : 'no' };
+}
+function shareClips() {
+  readClips();
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    const now = clipsFor(entry), text = JSON.stringify(now);
+    if (text === entry.clips) continue;
+    entry.clips = text;
+    entry.win.webContents.send('openclips-state', now);
+  }
+}
+ipcMain.handle('openclips:state', (e) => { readClips(); return entryOf(e) ? clipsFor(entryOf(e)) : null; });
+
+// Gives OpenClips an order. Resolves to its exit code: 0 delivered, 3 OpenClips isn't open.
+// Detached, so the order still arrives when OpenCapture is closing.
+function orderClips(order) {
+  const { exe, canRecord } = openClipsInfo();
+  if (!canRecord) return Promise.resolve(-1); // an older version would open its Settings
+  return new Promise((resolve) => {
+    const child = SELFTEST
+      ? spawn(process.execPath, [path.join(path.dirname(exe), 'orders.js'), order], { detached: true, stdio: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+      : spawn(exe, [order], { detached: true, stdio: 'ignore', windowsHide: true });
+    // No answer: the order may have arrived, so it doesn't count as closed (that would record twice).
+    const timer = setTimeout(() => resolve(0), 8000);
+    child.on('error', () => { clearTimeout(timer); resolve(-1); });
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      if (code === 3 && clipsNow) { clipsGone = clipsNow.id; shareClips(); }
+      resolve(code);
+    });
+    child.unref();
+  });
+}
+
+ipcMain.handle('openclips:record', async (e) => {
+  const entry = entryOf(e), info = openClipsInfo();
+  if (!entry || !info.exe) return 'missing';
+  if (!info.canRecord) return 'old';
+  let s = await readClipsWhole();
+  // OpenClips follows the window in front and takes up to a second to say so. Until then the order
+  // would record the other OpenCapture window.
+  for (let i = 0; i < 30 && s && s.recording === 'no' && s.hwnd !== entry.hwnd && isOurWindow(s.hwnd); i++) {
+    await sleep(100);
+    s = await readClipsWhole();
+  }
+  if (s && s.hwnd !== entry.hwnd) {
+    if (s.recording === 'yes') return 'other';
+    if (s.recording === 'saving') return 'other-saving';
+    if (isOurWindow(s.hwnd)) return 'other-window';
+  }
+  const code = await orderClips('--grabar');
+  return code === 0 ? 'ok' : code === 3 ? 'closed' : 'failed';
+});
+
+// Stops the recording of this window. "cancel": also an order to record that hasn't started yet.
+ipcMain.handle('openclips:stop', async (e, cancel) => {
+  const entry = entryOf(e), s = await readClipsWhole();
+  if (!entry || !s) return 'no';
+  const recording = s.hwnd === entry.hwnd && s.recording === 'yes';
+  if (!recording && !(cancel && s.recording === 'no')) return 'no';
+  return (await orderClips('--detener')) === 0 ? 'stopped' : 'no';
 });
 
 ipcMain.handle('folder:open', async (e, folder) => {
@@ -822,7 +1015,7 @@ ipcMain.handle('disk:free', async () => {
 
 // Notifies the window that recorded (or all of them if it's gone).
 function notifyRec(owner, payload) {
-  const all = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
+  const all = [...windows.values()].map((w) => w.win).filter((w) => !w.isDestroyed());
   const target = all.find((w) => w.webContents.id === owner);
   for (const w of target ? [target] : all.slice(0, 1)) w.webContents.send('rec-finished', payload);
 }

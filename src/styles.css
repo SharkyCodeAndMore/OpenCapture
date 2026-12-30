@@ -45,6 +45,8 @@ html, body {
 }
 
 body.idle { cursor: none; }
+/* The see-through window of the floating controls (src/hud.js). */
+.hud, .hud body { background: transparent; }
 
 .hidden { display: none !important; }
 
@@ -213,6 +215,8 @@ body.idle .bar { opacity: 0; transform: translateX(-50%) translateY(10px); point
 .icon-btn.small { width: 32px; height: 32px; }
 .icon-btn.active { color: var(--accent); background: var(--accent-soft); }
 .icon-btn.off { color: var(--muted); }
+.icon-btn.waiting { color: var(--accent); animation: waiting 1.2s ease-in-out infinite alternate; }
+@keyframes waiting { to { opacity: 0.4; } }
 .icon-btn:focus-visible, .text-btn:focus-visible, select:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }

@@ -12,7 +12,7 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 
 - **Live video and audio** from the capture card, with volume control and full screen.
 - **Clips with [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips):** OpenClips (another free app) records the window in the background, keeps the game audio on its own track and saves each game in its own folder, named after the preset. `C` / `F9` ask it for a clip. See [docs/openclips.md](docs/openclips.md).
-- **Recording** to MP4 (H.264 + AAC), encoded on the graphics card when available. It survives failures: if the app closes or the power goes out, the recording is recovered the next time you open it; if the capture card disconnects, it saves what it has and keeps recording when the signal returns; if the disk fills up, it stops in time and keeps what was recorded.
+- **Recording** with one key. If OpenClips is open, it does the recording, and its quality and folder are chosen there. Otherwise OpenCapture records by itself, to MP4 (H.264 + AAC), encoded on the graphics card when available. Its own recorder survives failures: if the app closes or the power goes out, the recording is recovered the next time you open it; if the capture card disconnects, it saves what it has and keeps recording when the signal returns; if the disk fills up, it stops in time and keeps what was recorded.
 - **Screenshots** as full-resolution PNG.
 - **Color and light:** signal range (full or limited), exposure, highlights, midtones, shadows, contrast, vibrance, saturation, temperature and tint, processed on the graphics card. Named presets and a before/after comparison (hold V).
 - **Preset gallery** when the app opens: tiles with a name and an icon (your own image or an icon with a color). Pick with the arrows and Enter; open it any time with G.
@@ -32,7 +32,7 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 | ![Settings panel with the color and light controls](docs/screenshots/settings.jpg) | ![Update notice with Update now, What's new and Later](docs/screenshots/update.jpg) |
 | **Color and light** controls, saved per preset. | **One-click updates** when a new version is ready. |
 
-Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings) and `Capturas` (screenshots) folders. Clips go to the folder set in OpenClips.
+Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings) and `Capturas` (screenshots) folders. Clips and recordings made by OpenClips go to the folder set in OpenClips.
 
 ## Keyboard shortcuts
 
@@ -44,7 +44,7 @@ Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings) and `
 | `↑` / `↓` | Volume up or down |
 | `S` / `F12` | Screenshot |
 | `C` / `F9` | Save a clip with OpenClips |
-| `R` | Start or stop recording |
+| `R` | Start or stop recording (with OpenClips if it is open) |
 | `Ctrl+N` | New window for another capture card |
 | `O` | Open the files folder |
 | `A` | Settings |
@@ -141,6 +141,7 @@ It opens the app, records a few seconds, takes a screenshot and closes. Other op
 - `SV_WINDOWS=2` opens two windows.
 - `SV_RECORD_SECONDS=900` sets the length of the test recording, and `SV_FAKE_FPS=60` the frame rate of the fake camera.
 - `SV_LANG=en` or `fr` runs it in another language and reports any text without a translation.
+- `npm run test:openclips` checks the record button against a pretend OpenClips (Windows only). It never touches the real one.
 - `SV_SELFTEST` also accepts `gallery`, `editor`, `tutorial`, `about`, `banner`, `updated`, `disconnect`, `crash` and `close` to test other screens and failure recovery. `hold` leaves the window open, to drive it from outside. `SV_THEMES` sets the themes folder; tests never use the real one.
 
 ## License

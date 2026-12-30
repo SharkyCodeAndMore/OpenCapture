@@ -1,6 +1,6 @@
 # How OpenCapture and OpenClips connect
 
-OpenCapture shows the console; [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips) saves the clips. The two apps talk through local files and a command-line flag. No network or services are involved.
+OpenCapture shows the console; [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips) saves the clips and, when it is open, makes the recordings. The two apps talk through local files and a command-line flag. No network or services are involved.
 
 File names and keys (`estado.json`, `--guardar`, etc.) are in Spanish because both apps already use them; they are part of the contract and stay as they are.
 
@@ -35,8 +35,10 @@ If the `pid` no longer exists, the file is left over from a session that closed 
 OpenClips writes `%APPDATA%\OpenClips\app.json` when it starts:
 
 ```json
-{ "app": "OpenClips", "version": "0.4.0", "exe": "C:\\Users\\...\\OpenClips\\OpenClips.exe" }
+{ "app": "OpenClips", "version": "0.4.0", "exe": "C:\\Users\\...\\OpenClips\\OpenClips.exe", "grabar": true }
 ```
+
+`grabar` is there only in versions that understand the recording orders of section 4.
 
 OpenCapture uses it to know whether OpenClips is installed and where. If `exe` points to a file that no longer exists, OpenClips counts as not installed. Without `app.json`, it tries `%USERPROFILE%\OpenClips\OpenClips.exe`.
 
@@ -48,7 +50,38 @@ It exists since OpenClips 0.4.0; in older versions that flag opens the Settings.
 
 OpenCapture uses it with `C` and `F9`.
 
-## 4. Each app leads to the other
+## 4. Recording from OpenCapture
+
+The record button and `R` record with OpenClips, so OpenCapture doesn't turn on its own encoder.
+
+- `OpenClips.exe --grabar` starts a recording of the OpenCapture window. If one is already running, it does nothing. If OpenClips doesn't see the window yet, it tries for about 10 seconds and then shows its own notice.
+- `OpenClips.exe --detener` ends the recording of the console. If there is none, it does nothing.
+
+Both return at once: `0` means the order was delivered and `3` that OpenClips isn't open. `0` doesn't confirm that it is recording; the status file does. They are only sent when `app.json` has `"grabar": true`, because older versions would open their Settings.
+
+While it is open, OpenClips writes `%APPDATA%\OpenClips\estado.json`:
+
+```json
+{ "app": "OpenClips", "pid": 1234, "hwnd": 1050402, "recording": "no", "paused": false }
+```
+
+- `hwnd`: the window it is capturing, the same value as in OpenCapture's `estado.json`. `0` is none, or the desktop.
+- `recording`: `no`, `yes` or `saving` (finishing the file).
+- `paused`: the window is minimized and the recording is paused.
+
+If the `pid` no longer exists, the file is ignored. If it is read while being written, it is read again.
+
+What OpenCapture does with it:
+
+- The button follows `recording` only when `hwnd` is that window, so it also changes when the recording starts or ends with the OpenClips key. With `saving`, it is disabled.
+- If OpenClips is recording another window, nothing is sent and the user is told.
+- If OpenClips isn't installed, is closed or is an older version, OpenCapture records by itself and says so. A recording always ends with the app that started it.
+- If the capture card disconnects, it sends `--detener`. When the signal returns, it sends `--grabar` once OpenClips has finished the previous file and reports that window again. OpenClips only looks at the window in front, so with another app in front it resumes on returning to OpenCapture. It doesn't resume a recording the user stopped.
+- Closing the window sends `--detener`. Changing the language or updating asks to stop the recording first.
+- OpenClips records what the window shows: OpenCapture hides its red recording mark and holds the update notice until the end.
+- On Windows, the control bar and the notices are in a separate see-through window owned by the main one (`src/hud.js`), so they stay out of the video. It never takes the focus. While Settings, the presets or another menu are open, they go back to the main window. `hwnd` is always the main window.
+
+## 5. Each app leads to the other
 
 - OpenCapture, in **Settings > Clips**: opens OpenClips if it is installed, or links to its download page.
 - OpenClips: suggests OpenCapture for console gaming and opens it if it is installed (`%LOCALAPPDATA%\Programs\opencapture\OpenCapture.exe`), or links to https://github.com/SharkyCodeAndMore/OpenCapture/releases/latest.

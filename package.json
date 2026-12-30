@@ -10,6 +10,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node tools/test-themes.js",
+    "test:openclips": "node tools/test-openclips.js",
+    "test:hud": "node tools/test-hud.js",
     "dist": "electron-builder --win nsis && node tools/sign-update.js",
     "dist:store": "node tools/make-store.js",
     "release": "node tools/release.js"

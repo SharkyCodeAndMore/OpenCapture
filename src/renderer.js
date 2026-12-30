@@ -1,4 +1,5 @@
-const $ = (id) => document.getElementById(id);
+let hudDoc = null; // the document of the floating controls (src/hud.js)
+const $ = (id) => document.getElementById(id) || (hudDoc && hudDoc.getElementById(id));
 // Language: chosen by the user in Settings or taken from the system (Spanish, English or French).
 const LANG_KEY = 'oc-lang';
 const langPref = new URLSearchParams(location.search).get('lang') || localStorage.getItem(LANG_KEY) || '';
@@ -47,6 +48,7 @@ const video = $('video');
 const colorView = new ColorView(video, $('colorView'));
 const recorder = new Recorder();
 let appInfo = { outputRoot: '', selftest: '' };
+const appInfoReady = window.api.info();
 let videoStream = null;
 let audioStream = null;
 let audioCtx = null;
@@ -330,6 +332,13 @@ async function openVideo(devices) {
     if (recorder.recording) {
       resumeRec = true;
       toast('Se perdió la señal: la grabación se guardó hasta aquí. Se reanuda al volver.', 'videocam_off');
+    } else if (clipsOrder || clips.recording === 'yes') {
+      // Only if it was still recording: a recording the user stopped doesn't come back.
+      const stopped = await window.api.openClipsStop(!!clipsOrder) === 'stopped';
+      waitForClips(false);
+      resumeClips = stopped;
+      if (stopped) toast('Se perdió la señal: la grabación se guardó hasta aquí. Se reanuda al volver.', 'videocam_off');
+      updateIndicators();
     }
     await restart();
   });
@@ -515,6 +524,7 @@ async function restart() {
     resumeRec = false;
     if (await startRecording(true)) toast('Volvió la señal: se sigue grabando en un archivo nuevo', 'radio_button_checked');
   }
+  resumeWithClips();
 }
 
 // ---------- Volume ----------
@@ -541,11 +551,68 @@ function toggleMute() {
 }
 
 // ---------- Recording, screenshots and clips (OpenClips) ----------
+// OpenClips records this window when it is open and understands the order. Otherwise, OpenCapture
+// records with its own encoder. Whoever started a recording ends it.
+
+let clips = { open: false, here: false, recording: 'no' }; // what OpenClips says about this window
+let clipsOrder = null; // OpenClips was asked to record and hasn't said it is doing it yet
+let resumeClips = false; // like resumeRec, for a recording OpenClips was making
+const isRecording = () => recorder.recording || clips.recording === 'yes';
+
+function waitForClips(on) {
+  clearTimeout(clipsOrder);
+  // OpenClips tries for about 10 s, and says so itself if it can't.
+  clipsOrder = on ? setTimeout(() => { clipsOrder = null; updateIndicators(); }, 15000) : null;
+  updateIndicators();
+}
+
+function showClips(state) {
+  if (!state) return;
+  clips = state;
+  if (clips.recording === 'yes') { waitForClips(false); resumeClips = false; finishLookChange(); }
+  updateIndicators();
+  resumeWithClips();
+  if (!isRecording() && lateOffer) { const v = lateOffer; lateOffer = ''; offerUpdate(v); }
+}
+window.api.onOpenClipsState(showClips);
+
+// The signal is back: waits for OpenClips to finish the previous file and to see this window again
+// (it only looks at the one in front). If it was closed meanwhile, OpenCapture records.
+function resumeWithClips() {
+  if (!resumeClips || !liveTrack(videoStream, 'video')) return;
+  if (clips.open && !(clips.here && clips.recording === 'no')) return;
+  resumeClips = false;
+  queue(beginRecording);
+}
+
+async function beginRecording() {
+  if (isRecording()) return;
+  if (!liveTrack(videoStream, 'video')) return toast('No hay señal para grabar', 'videocam_off');
+  waitForClips(true);
+  const r = await window.api.openClipsRecord();
+  if (r === 'ok') return; // no notice here: it would end up in the video, and OpenClips shows its own
+  waitForClips(false);
+  if (r === 'other') return toast('OpenClips está grabando otra ventana. Detén esa grabación primero.', 'error', true);
+  if (r === 'other-saving') return toast('OpenClips está guardando otra grabación. Intenta de nuevo en un momento.', 'info');
+  if (r === 'other-window') return toast('OpenClips todavía está en otra ventana de OpenCapture. Intenta de nuevo en un momento.', 'info');
+  const file = await startRecording(true);
+  if (!file) return file;
+  toast({
+    missing: appInfo.store ? 'Grabando' : 'Grabando con OpenCapture: OpenClips no está instalada',
+    old: 'Grabando con OpenCapture: actualiza OpenClips para grabar con ella',
+    closed: 'Grabando con OpenCapture: OpenClips está cerrada',
+  }[r] || 'Grabando con OpenCapture: OpenClips no respondió', 'radio_button_checked');
+  return file;
+}
 
 function updateIndicators() {
-  $('recBtn').classList.toggle('active', recorder.recording);
-  setIcon($('recBtn'), recorder.recording ? 'stop_circle' : 'radio_button_checked');
-  $('recPill').classList.toggle('hidden', !recorder.recording);
+  const on = isRecording();
+  $('recBtn').classList.toggle('active', on);
+  $('recBtn').classList.toggle('waiting', !on && (!!clipsOrder || resumeClips));
+  $('recBtn').disabled = !recorder.recording && clips.recording === 'saving';
+  setIcon($('recBtn'), on ? 'stop_circle' : 'radio_button_checked');
+  // OpenClips records what the window shows, so the red mark would end up in the video.
+  $('recPill').classList.toggle('hidden', !recorder.recording || clips.recording === 'yes');
 
   const v = recorder.vInfo;
   $('encInfo').textContent = recorder.running && v
@@ -596,6 +663,9 @@ async function refreshOpenClips() {
     ? t('No está instalada.')
     : !st.canSave ? t('Instalada{ver}. Actualízala a la 0.4.0 o posterior para guardar clips con C o F9; mientras, usa su propia tecla.', { ver })
     : st.running ? t('Instalada y abierta{ver}. Usa C, F9 o su propia tecla para guardar un clip.', { ver }) : t('Instalada{ver}, pero cerrada.', { ver });
+  $('recordWith').textContent = st.installed && !st.canRecord
+    ? t('Tu versión de OpenClips todavía no graba desde aquí: actualízala. Mientras, graba OpenCapture.')
+    : t('Con OpenClips abierta, el botón de grabar y la tecla R graban con ella: la calidad y la carpeta de esas grabaciones se eligen en OpenClips. Lo de abajo se usa cuando graba OpenCapture.');
   $('openClipsOpen').classList.toggle('hidden', !st.installed);
   // The rules of Microsoft Store don't allow offering an app that isn't in the Store.
   $('openClipsGet').classList.toggle('hidden', st.installed || appInfo.store);
@@ -676,7 +746,15 @@ async function stopRecording() {
 
 const toggleRecording = () => queue(() => {
   resumeRec = false;
-  return recorder.recording ? stopRecording() : startRecording();
+  if (recorder.recording) return stopRecording();
+  if (clips.recording === 'saving') return;
+  if (resumeClips) { resumeClips = false; return updateIndicators(); } // it was waiting for the signal
+  if (clips.recording === 'yes' || clipsOrder) {
+    const cancel = !!clipsOrder;
+    waitForClips(false);
+    return window.api.openClipsStop(cancel);
+  }
+  return beginRecording();
 });
 
 async function screenshot() {
@@ -743,7 +821,7 @@ $('language').value = langPref;
 $('language').onchange = (e) => {
   const value = e.target.value;
   $('language').value = langPref;
-  if (recorder.recording) return toast('Detén la grabación antes de cambiar el idioma', 'error', true);
+  if (isRecording()) return toast('Detén la grabación antes de cambiar el idioma', 'error', true);
   const setPref = (v) => (v ? localStorage.setItem(LANG_KEY, v) : localStorage.removeItem(LANG_KEY));
   setPref(value);
   window.api.reloadAll().then((r) => {
@@ -1243,12 +1321,14 @@ function showBanner({ icon, title, text, actions }) {
 function hideBanner() { $('banner').classList.add('hidden'); }
 
 async function installUpdate() {
-  if (recorder.recording) return toast('Detén la grabación antes de actualizar', 'error', true);
+  if (isRecording()) return toast('Detén la grabación antes de actualizar', 'error', true);
   const r = await window.api.updateInstall();
   if (r === 'recording') toast('Detén la grabación en todas las ventanas antes de actualizar', 'error', true);
   else if (r === 'ok') showBanner({ icon: 'restart_alt', title: t('Actualizando...'), text: t('OpenCapture se cierra y se vuelve a abrir sola.'), actions: [] });
 }
+let lateOffer = '';
 function offerUpdate(version) {
+  if (clips.recording === 'yes') { lateOffer = version; return; } // it would end up in the video
   showBanner({
     icon: 'restart_alt',
     title: t('OpenCapture {v} está lista', { v: version }),
@@ -1675,8 +1755,9 @@ async function selftest() {
 }
 
 (async () => {
-  appInfo = await window.api.info();
+  appInfo = await appInfoReady;
   window.api.updateStatus().then(showUpdate);
+  window.api.openClipsState().then(showClips);
   $('rootPath').textContent = appInfo.outputRoot;
   applyVolume();
   if (!appInfo.selftest) openGallery();

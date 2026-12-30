@@ -59,7 +59,7 @@ let shownVars; // the colors on screen, as text
 let lookChange = null; // { view, apply } while one is going on
 function changeLook(apply, plain, from) {
   finishLookChange();
-  if (plain || recorder.recording || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+  if (plain || isRecording() || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
   const root = document.documentElement;
   const { x, y } = from || { x: innerWidth / 2, y: innerHeight / 2 };
   root.style.setProperty('--cx', x + 'px');
@@ -131,7 +131,8 @@ async function showPicture(slot, theme) {
     }
     if (pic.url) URL.revokeObjectURL(pic.url);
     pic.url = url;
-    for (const img of document.querySelectorAll({ background: '.scene-bg', character: '.scene-char', notice: '.notice-pic, .slot-thumb' }[slot])) {
+    const where = { background: '.scene-bg', character: '.scene-char', notice: '.notice-pic, .slot-thumb' }[slot];
+    for (const img of [document, hudDoc].flatMap((d) => (d ? [...d.querySelectorAll(where)] : []))) {
       if (url) img.src = url; else img.removeAttribute('src');
     }
   }
