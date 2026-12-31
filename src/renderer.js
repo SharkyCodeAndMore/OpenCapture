@@ -1317,6 +1317,7 @@ function renderGallery() {
   add.innerHTML = '<div class="tile-art"><span class="material-symbols-outlined">add</span></div>';
   add.onclick = () => openEditor(null);
   row.append(add);
+  row.style.setProperty('--n', row.children.length);
   selectTile(Math.min(galleryIndex, presets.length), true);
 }
 
@@ -1337,6 +1338,22 @@ function selectTile(i, quiet) {
   tile.focus({ preventScroll: true });
   if (!drag) row.scrollTo({ left: tile.offsetLeft + tile.offsetWidth / 2 - row.clientWidth / 2, behavior: quiet || calm() ? 'auto' : 'smooth' });
 }
+
+// The mouse wheel goes through the presets, one per notch; the row follows. While dragging a tile it scrolls the row.
+let wheelSum = 0, wheelLast = 0;
+gallery.addEventListener('wheel', (e) => {
+  if (!$('presetEditor').classList.contains('hidden') || e.ctrlKey) return;
+  e.preventDefault();
+  const d = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode === 1 ? 33 : 1);
+  if (drag) { if (drag.on) $('galleryRow').scrollLeft += d; return; }
+  if (e.timeStamp - wheelLast > 250 || Math.sign(d) !== Math.sign(wheelSum)) wheelSum = 0;
+  wheelLast = e.timeStamp;
+  wheelSum += d;
+  if (Math.abs(wheelSum) < 50) return; // touchpads send many small steps
+  const to = Math.max(0, Math.min(presets.length, galleryIndex + Math.sign(wheelSum)));
+  wheelSum = 0;
+  if (to !== galleryIndex) selectTile(to);
+}, { passive: false });
 
 // The first time they are seen, the tiles come in one after another, from the selected one outwards.
 function enterTiles() {

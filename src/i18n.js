@@ -249,6 +249,7 @@
     ['Preajustes', 'Presets', 'Préréglages'],
     ['Editar', 'Edit', 'Modifier'],
     ['Elegir', 'Choose', 'Choisir'],
+    ['Rueda', 'Wheel', 'Molette'],
     ['Usar', 'Use', 'Utiliser'],
     ['Seguir sin cambiar', 'Continue without changing', 'Continuer sans changer'],
     ['Nuevo preajuste', 'New preset', 'Nouveau préréglage'],

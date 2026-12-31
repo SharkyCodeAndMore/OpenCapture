@@ -447,9 +447,11 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 .gallery-actions { display: flex; align-items: center; gap: 8px; }
 .gallery-title {
   margin-top: auto;
-  padding: 0 max(48px, calc(50% - 600px));
+  padding: 0 48px;
   min-height: 34px;
-  font-size: 22px;
+  flex: none;
+  text-align: center;
+  font-size: clamp(22px, 1.4vw, 32px);
   font-weight: 600;
   color: var(--accent);
   white-space: nowrap;
@@ -460,8 +462,9 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
   display: flex;
   gap: 22px;
   position: relative;
-  padding: 54px max(48px, calc(50% - 600px)) 66px;
-  margin-top: -40px; /* room for the tiles to grow and move */
+  justify-content: safe center; /* in the middle; if they don't fit, from the left and with scroll */
+  padding: 64px 48px 66px;
+  margin-top: -20px; /* room for the tiles to grow and move without reaching the name */
   overflow-x: auto;
   scrollbar-width: none;
   margin-bottom: auto;
@@ -470,7 +473,8 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 .gallery-row::-webkit-scrollbar { display: none; }
 .tile {
   flex: 0 0 auto;
-  width: clamp(120px, 17vw, 220px);
+  /* In a wide window they grow until the row is full; --n is how many there are */
+  width: clamp(clamp(120px, 17vw, 190px), calc((100% - (var(--n, 1) - 1) * 22px) / var(--n, 1)), 260px);
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -660,8 +664,7 @@ body.has-bg .scene::after {
 }
 body.has-bg .gallery-brand, body.has-bg .gallery-foot, body.has-bg .gallery-title { color: var(--text); }
 body.has-bg .gallery-title {
-  align-self: flex-start;
-  margin-left: max(48px, calc(50% - 600px));
+  align-self: center;
   max-width: calc(100% - 96px);
   padding: 2px 14px;
   border-radius: 10px;

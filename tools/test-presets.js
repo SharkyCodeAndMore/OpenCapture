@@ -154,6 +154,22 @@ async function open() {
       await page("applyPreset(findPreset(presets.find((p) => p.name === 'Better name').id)); renderGallery(); 0");
       assert.strictEqual(await now(), 'Better name,Old one,Symbol');
     });
+    await step('the wheel goes through the tiles, the row is centred and the name stays clear', async () => {
+      await page("openGallery(); selectTile(0, true); document.getAnimations().forEach((a) => a.finish()); 0");
+      const at = () => page('galleryIndex');
+      const wheel = (d) => page(`$('galleryRow').dispatchEvent(new WheelEvent('wheel', { deltaY: ${d}, bubbles: true, cancelable: true })); 0`);
+      await wheel(-100); assert.strictEqual(await at(), 0);
+      await wheel(100); assert.strictEqual(await at(), 1);
+      await wheel(20); assert.strictEqual(await at(), 1);
+      await wheel(40); assert.strictEqual(await at(), 2);
+      await wheel(-100); assert.strictEqual(await at(), 1);
+      await page("openEditor(presets[0]); 0"); await wheel(100); assert.strictEqual(await at(), 1);
+      await page("closeEditor(); selectTile(0, true); document.getAnimations().forEach((a) => a.finish()); 0");
+      const [gap, name, middle] = await page("(() => { const b = (e) => e.getBoundingClientRect(), s = b(tiles()[0]), row = $('galleryRow'); return [row.scrollWidth - row.clientWidth, s.top - 8 - b($('galleryTitle')).bottom, tiles().reduce((n, x) => n + x.offsetLeft + x.offsetWidth / 2, 0) / tiles().length - row.clientWidth / 2]; })()");
+      assert.ok(name >= 0, 'name covered by ' + -name);
+      if (gap <= 0) assert.ok(Math.abs(middle) < 2, 'off centre by ' + middle);
+      await page('closeGallery(); 0');
+    });
     await step('the backup carries the pictures, and reading it back turns them into files', async () => {
       const r = await page(`(async () => {
         const all = presets.map((p) => (p.icon && p.icon.file ? { ...p, icon: { ...p.icon, file: undefined } } : p));
