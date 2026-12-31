@@ -15,3 +15,6 @@ desktop.ini
 # Private keys never go in the repository
 *.key
 *.pem
+
+# Rendered trailer
+store/video/out/

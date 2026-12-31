@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>OpenCapture</title>
+<style>@font-face{font-family:Icons;src:url(../../src/assets/icons.woff2)}body{margin:0;background:#222}canvas{width:100vw;display:block}</style>
+<canvas width="1920" height="1080"></canvas><script src="trailer.js"></script>
+<script>
+// Opened in a browser, it plays in a loop: trailer.html?lang=en
+const lang = new URLSearchParams(location.search).get('lang') || 'es';
+const ready = Promise.all([document.fonts.load('40px Icons'), ...[500, 600, 700, 800].map((w) => document.fonts.load(w + ' 40px Montserrat'))]);
+if (!location.search.includes('render')) ready.then(() => { const t0 = performance.now(); (function go() { frame(((performance.now() - t0) / 1000) % LENGTH, lang); requestAnimationFrame(go); })(); });
+</script>
