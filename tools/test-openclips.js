@@ -50,7 +50,7 @@ function connect(url) {
 }
 
 const LOOK = `({
-  on: $('recBtn').classList.contains('active'), waiting: $('recBtn').classList.contains('waiting'), disabled: $('recBtn').disabled,
+  on: isRecording(), waiting: !isRecording() && (!!clipsOrder || resumeClips), disabled: clips.recording === 'saving',
   pill: !$('recPill').classList.contains('hidden'), encoder: recorder.running, own: recorder.recording,
   toasts: [...$('toasts').querySelectorAll('.toast:not(.out)')].map((e) => e.lastChild.textContent),
 })`;
@@ -83,7 +83,7 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
     const status = () => JSON.parse(fs.readFileSync(path.join(os.tmpdir(), 'opencapture-selftest', 'estado.json'), 'utf8')).windows;
     const [A, B] = (await until('both windows in estado.json', () => status().length === 2 && status())).map((w) => w.hwnd);
     const look = () => one(LOOK);
-    const press = () => one("$('recBtn').click()");
+    const press = () => one('toggleRecording(); 0');
     const is = (what, want) => until(what, async () => { const l = await look(); return Object.keys(want).every((k) => l[k] === want[k]) && l; });
     const clear = () => one("$('toasts').querySelectorAll('.toast').forEach((e) => e.remove()); 0");
     const said = (text) => until('notice: ' + text, async () => (await look()).toasts.some((x) => x.includes(text)));
@@ -216,11 +216,7 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
       await one('hideBanner()'); await idle();
     });
 
-    const own = async (notice) => {
-      await press(); await is('own recorder', { own: true, on: true, pill: true, encoder: true, waiting: false }); await said(notice);
-      await sleep(1500);
-    };
-    const endOwn = async () => { await press(); await is('own recorder stopped', { own: false, on: false, pill: false }); await clear(); };
+    const none = async (notice) => { await press(); await said(notice); await is('nothing recording', { own: false, on: false, encoder: false, waiting: false }); await clear(); };
     await step('closed: the button and the clip key open it, and it is the one recording', async () => {
       const closed = () => { fs.rmSync(file('estado.json'), { force: true }); answer(3); };
       fs.writeFileSync(file('wakes.txt'), JSON.stringify({ app: 'OpenClips', pid: process.pid, hwnd: A, recording: 'no', paused: false }));
@@ -230,32 +226,30 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
       await is('waiting', { waiting: true, own: false, encoder: false });
       say(A, 'yes'); await is('on', { on: true, own: false }); await idle();
       fs.rmSync(file('wakes.txt'));
-      await one('refreshOpenClips()');
-      assert.strictEqual(await one("$('qualityRow').classList.contains('hidden')"), true);
-      assert.strictEqual(await one("$('recBtn').classList.contains('hidden')"), true); // the bar leaves it to OpenClips
     });
-    await step('closed (code 3) and it doesn\'t open: OpenCapture records, and ends it itself even if OpenClips opens', async () => {
+    await step('closed (code 3) and it doesn\'t open: it says so', async () => {
       fs.rmSync(file('estado.json')); answer(3);
-      await own("OpenClips couldn't be opened");
-      answer(0); say(A, 'no'); await sleep(800); forget();
-      await endOwn();
-      assert.deepStrictEqual(orders(), []);
+      await none("couldn't be opened");
     });
     await step('closed, with a file left over that still says "yes"', async () => {
       say(A, 'yes'); await is('on', { on: true }); answer(3);
-      await press(); await is('forgotten', { on: false });
-      await own("OpenClips couldn't be opened"); await endOwn(); answer(0); await idle();
+      await press(); await is('forgotten', { on: false }); await none("couldn't be opened"); answer(0); await idle();
     });
     await step('older version: gets no orders', async () => {
       install({}); fs.rmSync(file('estado.json'));
-      await own('update OpenClips'); await endOwn();
+      await none('Update OpenClips');
       assert.deepStrictEqual(orders(), []);
     });
-    await step('not installed: OpenCapture records', async () => {
-      fs.rmSync(file('app.json')); await one('refreshOpenClips()');
-      assert.strictEqual(await one("$('recBtn').classList.contains('hidden') || $('qualityRow').classList.contains('hidden')"), false);
-      await own("isn't installed"); await endOwn();
-      assert.deepStrictEqual(orders(), []);
+    await step('not installed: the record and clip keys offer it, and nothing records', async () => {
+      fs.rmSync(file('app.json'));
+      for (const go of ['toggleRecording(); 0', 'saveClip(); 0']) {
+        await one(go);
+        await until('the offer', () => one("!$('banner').classList.contains('hidden') && $('bannerTitle').textContent === 'You need OpenClips to record'"));
+        await one('hideBanner()');
+      }
+      await is('nothing recording', { own: false, on: false, encoder: false, waiting: false });
+      await one('refreshOpenClips()');
+      assert.strictEqual(await one("$('openClipsGet').classList.contains('hidden')"), false);
     });
     await step('no text without a translation', async () => {
       install({ grabar: true }); await one('refreshOpenClips()');
@@ -273,8 +267,7 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
       await until('--detener', () => orders().includes('--detener'));
       await until('the app to close', () => app.exitCode !== null, 15000);
     });
-    const videos = fs.readdirSync(path.join(file('out'), 'Grabaciones')).filter((f) => f.endsWith('.mp4'));
-    await step('only the recordings of OpenCapture itself are in its folder', async () => assert.strictEqual(videos.length, 4));
+    await step('OpenCapture recorded nothing itself', async () => assert.strictEqual(fs.existsSync(path.join(file('out'), 'Grabaciones')) && fs.readdirSync(path.join(file('out'), 'Grabaciones')).some((f) => f.endsWith('.mp4')), false));
   } catch (err) {
     failed = true;
     console.log('FAIL ' + (err.stack || err) + '\n' + log.slice(-2000));

@@ -12,7 +12,7 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 
 - **Live video and audio** from the capture card, with volume control and full screen.
 - **Clips with [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips):** OpenClips (another free app) records the window in the background, keeps the game audio on its own track and saves each game in its own folder, named after the preset. `C` / `F9` ask it for a clip. See [docs/openclips.md](docs/openclips.md).
-- **Recording** with one key. If you have OpenClips, it does the recording (it opens by itself if it was closed), and the quality and folder are chosen there. Without it, OpenCapture records by itself, to MP4 (H.264 + AAC), encoded on the graphics card when available. Its own recorder survives failures: if the app closes or the power goes out, the recording is recovered the next time you open it; if the capture card disconnects, it saves what it has and keeps recording when the signal returns; if the disk fills up, it stops in time and keeps what was recorded.
+- **Recording** with one key (`R`), made by OpenClips: OpenCapture opens it if it was closed. The quality, audio and folder are chosen there. Without OpenClips, OpenCapture doesn't record. Recordings that an older version left unfinished are still recovered.
 - **Clean videos:** the control bar and the notices float over the picture and stay out of recordings, clips and screen sharing. Menus such as Settings do show if you open them while recording.
 - **Screenshots** as full-resolution PNG.
 - **Color and light:** signal range (full or limited), exposure, highlights, midtones, shadows, contrast, vibrance, saturation, temperature and tint, processed on the graphics card. Named presets and a before/after comparison (hold V).
@@ -33,7 +33,7 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 | ![Settings panel with the color and light controls](docs/screenshots/settings.jpg) | ![Update notice with Update now, What's new and Later](docs/screenshots/update.jpg) |
 | **Color and light** controls, saved per preset. | **One-click updates** when a new version is ready. |
 
-Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings), `Capturas` (screenshots) and `Preajustes` (pictures of your presets) folders. Clips and recordings made by OpenClips go to the folder set in OpenClips.
+Files are saved in `Videos\OpenCapture`, in the `Capturas` (screenshots) and `Preajustes` (pictures of your presets) folders. Clips and recordings made by OpenClips go to the folder set in OpenClips.
 
 ## Keyboard shortcuts
 
@@ -45,7 +45,7 @@ Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings), `Cap
 | `↑` / `↓` | Volume up or down |
 | `S` / `F12` | Screenshot |
 | `C` / `F9` | Save a clip with OpenClips |
-| `R` | Start or stop recording (with OpenClips if it is open) |
+| `R` | Start or stop recording with OpenClips |
 | `Ctrl+N` | New window for another capture card |
 | `O` | Open the files folder |
 | `A` | Settings |
@@ -126,7 +126,7 @@ For Microsoft Store, `npm run dist:store` builds an unsigned package in `dist-st
 |---|---|
 | `src/main.js` | Electron main process: windows, files, capture card sharing, Discord, updates, OpenClips link |
 | `src/renderer.js` | Interface, devices, audio, presets, "No Signal" detection and shortcuts |
-| `src/recorder.js` | WebCodecs encoding and recording (fragmented MP4) |
+| `src/recorder.js` | WebCodecs encoding and recording (fragmented MP4). Only the tests use it now |
 | `src/remux.js` | Turns a fragmented recording into a regular MP4, also used to recover interrupted recordings |
 | `src/updatesign.js` | Checks the signature of updates; carries the public key |
 | `src/themes.js` | Reads, checks and installs themes and the person's pictures, in the folder shared with OpenRack and OpenClips |

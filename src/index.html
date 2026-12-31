@@ -45,7 +45,6 @@
     <input id="volume" type="range" min="0" max="100" value="100" title="Volumen (flechas arriba / abajo)">
     <div class="spacer"></div>
     <button id="shotBtn" class="icon-btn" title="Captura de pantalla (S o F12)"><span class="material-symbols-outlined">photo_camera</span></button>
-    <button id="recBtn" class="icon-btn hidden" title="Grabar / detener (R)"><span class="material-symbols-outlined">radio_button_checked</span></button>
     <div class="sep"></div>
     <button id="galleryBtn" class="icon-btn" title="Galería de preajustes (G)"><span class="material-symbols-outlined">grid_view</span></button>
     <button id="colorBtn" class="icon-btn" title="Color y luz (L)"><span class="material-symbols-outlined">light_mode</span></button>
@@ -149,19 +148,12 @@
       <p id="openClipsStatus" class="hint"></p>
       <div class="button-row">
         <button id="openClipsOpen" class="text-btn hidden"><span class="material-symbols-outlined">open_in_new</span> Abrir OpenClips</button>
-        <button id="openClipsGet" class="text-btn hidden"><span class="material-symbols-outlined">download</span> Descargar OpenClips</button>
+        <button id="openClipsGet" class="text-btn hidden"><span class="material-symbols-outlined">download</span> Ver OpenClips en GitHub</button>
       </div>
-      <label id="qualityRow" class="hidden">Calidad de video
-        <select id="quality">
-          <option value="0.6">Media (archivos ligeros)</option>
-          <option value="1">Alta</option>
-          <option value="1.8">Máxima</option>
-        </select>
-      </label>
     </section>
     <section data-tab="record">
       <h3>Capturas de pantalla</h3>
-      <p id="filesHint" class="hint"></p>
+      <p class="hint">Las capturas se guardan en la carpeta de OpenCapture.</p>
       <button id="openRoot" class="text-btn"><span class="material-symbols-outlined">folder_open</span> Abrir carpeta de archivos</button>
       <p id="rootPath" class="hint path"></p>
     </section>
@@ -348,7 +340,7 @@ Después yo lo importo en OpenCapture: Ajustes > General > Discord > Importar co
         <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Subir / bajar volumen</dd>
         <dt><kbd>S</kbd> <kbd>F12</kbd></dt><dd>Captura de pantalla</dd>
         <dt><kbd>C</kbd> <kbd>F9</kbd></dt><dd>Guardar clip con OpenClips</dd>
-        <dt><kbd>R</kbd></dt><dd>Iniciar / detener grabación</dd>
+        <dt><kbd>R</kbd></dt><dd>Iniciar / detener grabación con OpenClips</dd>
         <dt><kbd>O</kbd></dt><dd>Abrir carpeta de archivos</dd>
         <dt><kbd>A</kbd></dt><dd>Ajustes</dd>
         <dt><kbd>Ctrl</kbd> <kbd>N</kbd></dt><dd>Nueva ventana para otra capturadora</dd>
