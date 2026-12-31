@@ -84,6 +84,26 @@ function grab(hwnd, name) {
       await page("$('muteBtn').click(); $('volume').value = 40; $('volume').oninput({ target: $('volume') }); 0");
       assert.strictEqual(await page('settings.volume'), 40);
     });
+    await step('a capture card that keeps disconnecting gets a notice, and a single time does not', async () => {
+      const shown = () => page("!$('banner').classList.contains('hidden') && $('bannerTitle').textContent");
+      await page(`(async () => {
+        window.plugged = true;
+        navigator.mediaDevices.enumerateDevices = async () => (window.plugged ? [{ kind: 'videoinput', label: 'UGREEN 25773 (345f:2131)', deviceId: 'x', groupId: 'x' }] : []);
+        await watchCard();
+      })()`);
+      const drop = async () => {
+        for (const on of [false, true]) { await page(`window.plugged = ${on}; navigator.mediaDevices.dispatchEvent(new Event('devicechange')); 0`); await sleep(150); }
+        await sleep(900);
+      };
+      await drop(); await drop();
+      assert.strictEqual(await shown(), false);
+      await drop();
+      assert.strictEqual(await shown(), 'The capture card keeps disconnecting');
+      await page("$('bannerActions').firstChild.click(); 0");
+      await drop(); await drop(); await drop();
+      assert.strictEqual(await shown(), false); // it doesn't insist
+      await page('delete navigator.mediaDevices.enumerateDevices; 0');
+    });
     if (spawnSync('ffmpeg', ['-version']).status === 0) {
       await step('a recording of the window has neither the bar nor the notices', async () => {
         await page("clearTimeout(idleTimer); wake(); toast('A notice'); showBanner({ icon: 'info', title: 'Title', text: 'Text', actions: [] }); 0");

@@ -329,7 +329,7 @@ async function openVideo(devices) {
   track.contentHint = 'motion';
   // The capture card disconnected or the console turned off: if recording, what was recorded is saved
   // and recording continues in a new file when the signal returns.
-  track.onended = () => queue(async () => {
+  track.onended = () => cardDropped() || queue(async () => {
     if (recorder.recording) {
       resumeRec = true;
       toast('Se perdió la señal: la grabación se guardó hasta aquí. Se reanuda al volver.', 'videocam_off');
@@ -1587,6 +1587,30 @@ window.api.onDevicesChanged(() => queue(async () => {
 navigator.mediaDevices.addEventListener('devicechange', () => queue(async () => {
   if (!liveTrack(videoStream, 'video')) await restart();
 }));
+
+// A capture card that keeps dropping (bad cable, adapter or port) makes the whole PC stutter, and nothing
+// says why. Three drops in a minute show a notice, at most once every ten minutes.
+let drops = [], dropNotice = -Infinity, cardThere = false;
+function cardDropped() {
+  const now = performance.now();
+  if (drops.length && now - drops[drops.length - 1] < 1000) return; // the same drop, seen twice
+  drops = [...drops.filter((d) => now - d < 60000), now];
+  if (drops.length < 3 || now - dropNotice < 600000 || !$('banner').classList.contains('hidden')) return;
+  dropNotice = now;
+  showBanner({
+    icon: 'link_off',
+    title: t('La capturadora se está desconectando'),
+    text: t('Se desconectó varias veces en un minuto, y eso puede trabar toda la PC. Revisa el cable y el adaptador USB, o prueba otro puerto.'),
+    actions: [{ label: t('Entendido'), primary: true }],
+  });
+}
+async function watchCard() {
+  const there = (await navigator.mediaDevices.enumerateDevices()).some((d) => d.kind === 'videoinput' && CAPTURE_HINT.test(d.label));
+  if (cardThere && !there) cardDropped();
+  cardThere = there;
+}
+navigator.mediaDevices.addEventListener('devicechange', watchCard);
+watchCard();
 
 window.addEventListener('beforeunload', () => { stopStream(videoStream); stopStream(audioStream); });
 

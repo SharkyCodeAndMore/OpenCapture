@@ -33,7 +33,7 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 | ![Settings panel with the color and light controls](docs/screenshots/settings.jpg) | ![Update notice with Update now, What's new and Later](docs/screenshots/update.jpg) |
 | **Color and light** controls, saved per preset. | **One-click updates** when a new version is ready. |
 
-Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings) and `Capturas` (screenshots) folders. Clips and recordings made by OpenClips go to the folder set in OpenClips.
+Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings), `Capturas` (screenshots) and `Preajustes` (pictures of your presets) folders. Clips and recordings made by OpenClips go to the folder set in OpenClips.
 
 ## Keyboard shortcuts
 
@@ -60,6 +60,19 @@ Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings) and `
 - [Node.js](https://nodejs.org) 20 or later to run it from source.
 
 Only one program can use a capture card at a time: if OBS or another app has it open, close it first.
+
+## Tested with
+
+- Windows 11, a UGREEN 25773 capture card and a Nintendo Switch.
+- The capture card on a Thunderbolt / USB4 port, and on a regular USB 3.0 (5 Gbps) port through a USB-C to USB-A adapter.
+
+Other UVC capture cards should work too, but they haven't been tried. If yours does or doesn't, [open an issue](https://github.com/SharkyCodeAndMore/OpenCapture/issues) and it will be added here.
+
+## If something goes wrong
+
+- **The PC stutters, typing lags or the picture comes and goes while the capture card is plugged in:** it may be disconnecting and reconnecting by itself, even with OpenCapture closed. Check the cable, use another USB port and, above all, try without the USB-C to USB-A adapter or with a better one (5 Gbps or more). OpenCapture shows a notice when it sees this happen.
+- **Low resolution or frame rate:** use a USB 3.0 port (usually blue, or marked 5G or SS) or faster. A charging-only or USB 2.0 cable or adapter also slows the capture card down.
+- **"The capture card is busy":** close the other app that is using it. If there is none, unplug the capture card and plug it back in.
 
 ## Run from source
 
@@ -114,6 +127,7 @@ For Microsoft Store, `npm run dist:store` builds an unsigned package in `dist-st
 | `src/remux.js` | Turns a fragmented recording into a regular MP4, also used to recover interrupted recordings |
 | `src/updatesign.js` | Checks the signature of updates; carries the public key |
 | `src/themes.js` | Reads, checks and installs themes and the person's pictures, in the folder shared with OpenRack and OpenClips |
+| `src/presetimages.js` | Keeps the pictures of the presets as files |
 | `src/look.js`, `src/appearance.js` | Turn a theme into the colors of the app, and the Appearance section of Settings |
 | `src/color.js` | Color and light correction (WebGL2) |
 | `src/discord.js` | Discord Rich Presence |

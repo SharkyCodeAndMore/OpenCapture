@@ -60,6 +60,8 @@
     ['Galería de preajustes', 'Preset gallery', 'Galerie de préréglages'],
     ['Guardar todos los preajustes en un archivo', 'Save all presets to a file', 'Enregistrer tous les préréglages dans un fichier'],
     ['Exportar', 'Export', 'Exporter'],
+    ['La capturadora se está desconectando', 'The capture card keeps disconnecting', 'La carte d\'acquisition se déconnecte sans arrêt'],
+    ['Se desconectó varias veces en un minuto, y eso puede trabar toda la PC. Revisa el cable y el adaptador USB, o prueba otro puerto.', 'It disconnected several times in a minute, which can make the whole PC stutter. Check the cable and the USB adapter, or try another port.', 'Elle s\'est déconnectée plusieurs fois en une minute, ce qui peut ralentir tout le PC. Vérifiez le câble et l\'adaptateur USB, ou essayez un autre port.'],
     ['Abrir carpeta de imágenes', 'Open pictures folder', 'Ouvrir le dossier des images'],
     ['Las imágenes que elegiste para tus preajustes', 'The pictures you chose for your presets', 'Les images choisies pour vos préréglages'],
     ['Agregar preajustes desde un archivo', 'Add presets from a file', 'Ajouter des préréglages depuis un fichier'],
