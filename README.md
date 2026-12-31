@@ -115,6 +115,8 @@ npm run release -- notes.md
 
 It checks that everything is committed and pushed, that the installer is signed for this exact version, and then creates the GitHub release with the three files. The app only installs updates signed with its key (Ed25519, `src/updatesign.js`), so never upload the files by hand.
 
+To try a version before publishing it, `npm run dist:test` builds a separate app, OCe Claude Test, with its own settings and files. It never updates and is never published.
+
 For Microsoft Store, `npm run dist:store` builds an unsigned package in `dist-store/`, to upload in Partner Center. The texts and pictures of the listing are in `store/`.
 
 ## Project structure
@@ -156,6 +158,7 @@ It opens the app, records a few seconds, takes a screenshot and closes. Other op
 - `SV_WINDOWS=2` opens two windows.
 - `SV_RECORD_SECONDS=900` sets the length of the test recording, and `SV_FAKE_FPS=60` the frame rate of the fake camera.
 - `SV_LANG=en` or `fr` runs it in another language and reports any text without a translation.
+- `npm run test:presets` checks the pictures of the presets, and `npm run test:hud` the floating controls and the notice for a capture card that keeps disconnecting (Windows only).
 - `npm run test:openclips` checks the record button against a pretend OpenClips (Windows only). It never touches the real one.
 - `SV_SELFTEST` also accepts `gallery`, `editor`, `tutorial`, `about`, `banner`, `updated`, `disconnect`, `crash` and `close` to test other screens and failure recovery. `hold` leaves the window open, to drive it from outside. `SV_THEMES` sets the themes folder; tests never use the real one.
 

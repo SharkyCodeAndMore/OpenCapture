@@ -48,12 +48,12 @@ Watch, hear and record your game console on your PC with a USB capture card.
 
 **Search terms** (up to 7): capture card, console viewer, game capture, HDMI capture, record gameplay, USB capture, screen recorder
 
-**What's new in this version** (1.2.0)
+**What's new in this version** (1.3.0)
 
-- The control bar and the notices no longer end up in recordings made with OpenClips. They don't show in screen sharing or Windows screenshots either.
-- If you use OpenClips, the record button and the R key record with it, so only one app records.
-- When you record in a window with OpenClips, OpenCapture offers full screen, where the video is sharper.
-- Fixed: OpenClips closed together with OpenCapture when it had been opened from Settings.
+- The pictures of your presets are now normal files, in Videos\OpenCapture\Preajustes, with the name of each preset. Open the folder from Settings.
+- Preset pictures are sharper: up to 512 x 512.
+- OpenCapture tells you if the capture card keeps disconnecting, and what to check.
+- Your presets move over by themselves, and the backup still includes the pictures.
 
 ## Español (es)
 
@@ -86,12 +86,12 @@ Mira, escucha y graba tu consola en la PC con una capturadora USB.
 
 **Search terms**: capturadora, consola en PC, grabar consola, capturadora HDMI, grabar juegos, captura USB, grabador
 
-**What's new in this version** (1.2.0)
+**What's new in this version** (1.3.0)
 
-- La barra de controles y los avisos ya no salen en las grabaciones hechas con OpenClips. Tampoco se ven al compartir pantalla ni en las capturas de Windows.
-- Si usas OpenClips, el botón de grabar y la tecla R graban con ella, para que solo grabe una app.
-- Si grabas en ventana con OpenClips, OpenCapture te ofrece pasar a pantalla completa, donde el video sale más nítido.
-- Corregido: OpenClips se cerraba junto con OpenCapture si la habías abierto desde Ajustes.
+- Las imágenes de tus preajustes ahora son archivos normales, en Videos\OpenCapture\Preajustes, con el nombre de cada preajuste. Abre la carpeta desde Ajustes.
+- Las imágenes de los preajustes se ven más nítidas: hasta 512 x 512.
+- OpenCapture avisa si la capturadora se desconecta seguido y te dice qué revisar.
+- Tus preajustes se pasan solos, y el respaldo sigue incluyendo las imágenes.
 
 ## Français (fr)
 
@@ -124,12 +124,12 @@ Regardez, écoutez et enregistrez votre console sur votre PC avec une carte d'ac
 
 **Search terms**: carte d'acquisition, console sur PC, enregistrer console, capture HDMI, enregistrer jeux, capture USB, enregistreur
 
-**What's new in this version** (1.2.0)
+**What's new in this version** (1.3.0)
 
-- La barre de commandes et les avis n'apparaissent plus dans les enregistrements faits avec OpenClips, ni dans le partage d'écran ou les captures d'écran de Windows.
-- Si vous utilisez OpenClips, le bouton d'enregistrement et la touche R enregistrent avec elle : une seule application enregistre.
-- Lors d'un enregistrement en fenêtre avec OpenClips, OpenCapture propose le plein écran, où la vidéo est plus nette.
-- Corrigé : OpenClips se fermait en même temps qu'OpenCapture si elle avait été ouverte depuis les Paramètres.
+- Les images de vos préréglages sont maintenant des fichiers normaux, dans Vidéos\OpenCapture\Preajustes, au nom de chaque préréglage. Ouvrez le dossier depuis les Paramètres.
+- Les images des préréglages sont plus nettes : jusqu'à 512 x 512.
+- OpenCapture vous prévient si la carte d'acquisition se déconnecte sans arrêt et vous dit quoi vérifier.
+- Vos préréglages sont transférés tout seuls, et la sauvegarde contient toujours les images.
 
 ## Submission options
 
