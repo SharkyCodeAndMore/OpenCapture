@@ -474,7 +474,7 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
 .tile {
   flex: 0 0 auto;
   /* In a wide window they grow until the row is full; --n is how many there are */
-  width: clamp(clamp(120px, 17vw, 190px), calc((100% - (var(--n, 1) - 1) * 22px) / var(--n, 1)), 260px);
+  width: min(clamp(clamp(120px, 17vw, 190px), calc((100% - (var(--n, 1) - 1) * 22px) / var(--n, 1)), 260px), max(64px, 100vh - 330px)); /* never taller than the space there is */
   aspect-ratio: 1;
   padding: 0;
   border: 0;
