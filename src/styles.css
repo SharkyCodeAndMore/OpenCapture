@@ -241,6 +241,7 @@ body.idle .bar { opacity: 0; transform: translateX(-50%) translateY(10px); point
   cursor: pointer;
 }
 .text-btn:hover { background: var(--btn-hover); }
+.text-btn:disabled { opacity: 0.6; cursor: default; }
 .text-btn.primary-btn:hover { background: var(--primary-hover); }
 .text-btn .material-symbols-outlined { font-size: 18px; }
 

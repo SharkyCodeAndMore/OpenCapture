@@ -634,14 +634,14 @@ async function beginRecording() {
 }
 
 // OpenClips makes the recordings and the clips: without it, the way to get it.
-// The version of the Store opens its page: the rules don't allow giving out an app that isn't in the Store.
-const getOpenClips = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips' + (appInfo.store ? '' : '/releases/latest'));
+// In the version of the Store it only says "coming soon": the rules don't allow giving out an app that isn't there.
+const getOpenClips = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips/releases/latest');
 function offerOpenClips() {
   showBanner({
     icon: 'movie',
-    title: t('Para grabar necesitas OpenClips'),
-    text: t('Es gratis y del mismo autor. Graba, guarda clips y ordena todo por juego.'),
-    actions: [{ label: t('Ver OpenClips en GitHub'), primary: true, onClick: getOpenClips }, { label: t('Ahora no') }],
+    title: t(appInfo.store ? 'Grabar llegará con OpenClips' : 'Para grabar necesitas OpenClips'),
+    text: appInfo.store ? t('Es otra app gratuita del mismo autor. Próximamente en Microsoft Store.') : t('Es gratis y del mismo autor. Graba, guarda clips y ordena todo por juego.'),
+    actions: appInfo.store ? [{ label: t('Entendido') }] : [{ label: t('Ver OpenClips en GitHub'), primary: true, onClick: getOpenClips }, { label: t('Ahora no') }],
   });
 }
 
@@ -695,9 +695,14 @@ async function refreshOpenClips() {
   const theirs = st.installed && st.canRecord;
   $('recordWith').textContent = theirs ? t('OpenClips se encarga de todo: ahí eliges la calidad, el audio y la carpeta. Si está cerrada, se abre sola al grabar.')
     : st.installed ? t('Tu versión de OpenClips todavía no graba desde aquí: actualízala.')
+    : appInfo.store ? t('Las grabaciones y los clips llegarán con OpenClips, otra app gratuita del mismo autor.')
     : t('Para grabar y guardar clips necesitas OpenClips. Es gratis y del mismo autor.');
   $('openClipsOpen').classList.toggle('hidden', !st.installed);
   $('openClipsGet').classList.toggle('hidden', st.installed);
+  if (appInfo.store) {
+    $('openClipsGet').disabled = true;
+    $('openClipsGet').textContent = t('Próximamente en Microsoft Store');
+  }
   return st;
 }
 refreshOpenClips();
