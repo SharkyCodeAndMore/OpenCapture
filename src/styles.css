@@ -450,7 +450,7 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
   transform: scale(1.04);
   box-shadow: 0 0 0 4px var(--ring-gap), 0 0 0 8px var(--accent);
 }
-.gallery-actions select { width: auto; }
+.gallery-actions select { width: auto; margin: 0; }
 .tile.dragged { opacity: 0.35; }
 .tile.drop-before, .tile.drop-after { position: relative; }
 .tile.drop-before::before, .tile.drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--accent); }

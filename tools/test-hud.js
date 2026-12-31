@@ -86,6 +86,11 @@ function grab(hwnd, name) {
     });
     await step('a capture card that keeps disconnecting gets a notice, and a single time does not', async () => {
       const shown = () => page("!$('banner').classList.contains('hidden') && $('bannerTitle').textContent");
+      for (let i = 0; i < 3; i++) { // the console slept and woke up: the capture card is still there
+        await page("liveTrack(videoStream, 'video').dispatchEvent(new Event('ended')); 0"); await sleep(300);
+        await until('the picture again', () => page("!!liveTrack(videoStream, 'video')"));
+      }
+      assert.strictEqual(await shown(), false);
       await page(`(async () => {
         window.plugged = true;
         navigator.mediaDevices.enumerateDevices = async () => (window.plugged ? [{ kind: 'videoinput', label: 'UGREEN 25773 (345f:2131)', deviceId: 'x', groupId: 'x' }] : []);
