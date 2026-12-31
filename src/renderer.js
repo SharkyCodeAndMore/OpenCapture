@@ -956,7 +956,7 @@ function savePresets() {
     localStorage.setItem(PRESET_KEY, JSON.stringify(presets.map((p) => (p.icon && p.icon.file ? { ...p, icon: { ...p.icon, image: undefined } } : p))));
     const now = new Set(usedImages(presets));
     const unused = before.filter((f) => !now.has(f));
-    if (unused.length) window.api.presetImagesRemove(unused);
+    if (unused.length) window.api.presetImagesRemove(unused).then(tidyImages).catch(() => {});
     return true;
   } catch {
     toast('No se pudo guardar: la imagen es demasiado grande', 'error', true);
@@ -982,6 +982,12 @@ async function storeImages(list) {
     } catch (err) { console.error('Preset picture:', err.message); }
   }
 }
+// A picture that replaced another one starts as "Name (2)": when the first one is gone, it takes the plain name.
+async function tidyImages() {
+  const list = presets.filter((p) => p.icon && p.icon.file), before = usedImages(list).join('|');
+  await storeImages(list);
+  if (usedImages(list).join('|') !== before) savePresets();
+}
 async function readImages() {
   const missing = presets.filter((p) => p.icon && p.icon.file && !p.icon.image);
   if (!missing.length) return;
@@ -993,6 +999,7 @@ loadPresets();
 // Up to 1.2 the pictures were inside the presets: the first window turns them into files.
 const presetsReady = (async () => {
   await readImages();
+  if (SLOT === 1) await tidyImages();
   if (SLOT !== 1 || !presets.some((p) => p.icon && p.icon.image && !p.icon.file)) return;
   await storeImages(presets.filter((p) => p.icon && p.icon.image && !p.icon.file));
   savePresets();
@@ -1159,7 +1166,6 @@ function iconNode(icon, big) {
 }
 
 // Moving a preset by hand turns on the person's own order.
-let dragged = null;
 function placePreset(p, to) {
   const rest = presets.filter((x) => x !== p);
   rest.splice(to, 0, p);
@@ -1169,7 +1175,7 @@ function placePreset(p, to) {
   savePresets();
   galleryIndex = presets.indexOf(p);
   fillPresets();
-  renderGallery();
+  arrangeTiles();
 }
 $('galleryOrder').onchange = (e) => {
   const order = e.target.value;
@@ -1180,63 +1186,172 @@ $('galleryOrder').onchange = (e) => {
   savePresets();
   galleryIndex = Math.max(0, presets.findIndex((p) => p.id === settings.presetId));
   fillPresets();
-  renderGallery();
+  arrangeTiles();
 };
+
+// ----- Movement of the tiles -----
+// `transform` belongs to the CSS (selected, neighbours). The code moves them with `translate` and `rotate`.
+const SPRING = getComputedStyle(document.documentElement).getPropertyValue('--spring').trim();
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tiles = () => [...$('galleryRow').children];
+const middle = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+
+// Puts the tiles in the order of the list, each one gliding from where it is now to its new place.
+function arrangeTiles() {
+  const row = $('galleryRow'), all = tiles();
+  if (all.length !== presets.length + 1 || presets.some((p) => !all.some((x) => x.preset === p))) return renderGallery();
+  $('galleryOrder').value = presetOrder();
+  const was = new Map(all.map((x) => [x, middle(x)]));
+  for (const x of all) { x.getAnimations().forEach((a) => a.id === 'glide' && a.cancel()); x.style.translate = x.style.rotate = ''; }
+  const add = all.find((x) => !x.preset);
+  row.append(...presets.map((p) => all.find((x) => x.preset === p)), add);
+  row.classList.add('still');
+  const now = new Map(all.map((x) => [x, middle(x)]));
+  row.classList.remove('still');
+  if (!calm()) {
+    for (const x of all) {
+      const d = was.get(x) - now.get(x);
+      if (Math.abs(d) < 1) continue;
+      const lead = x.preset === presets[galleryIndex];
+      x.animate({ translate: [`${d}px 0`, '0 0'], rotate: [`${lead ? Math.sign(-d) * 5 : 0}deg`, '0deg'], zIndex: lead ? [3, 3] : [0, 0] }, { duration: 620, easing: SPRING, id: 'glide' });
+    }
+  }
+  selectTile(galleryIndex);
+}
+
+// Dragging: the tile goes with the pointer and leans with its speed; the others make room.
+let drag = null;
+function grabTile(e, tile) {
+  if (e.button !== 0 || drag) return;
+  drag = { tile, id: e.pointerId, x0: e.clientX, x: e.clientX, y0: e.clientY, y: e.clientY, on: false, lean: 0, last: e.clientX };
+}
+function dragMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  if (drag.on || Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 7) return;
+  const row = $('galleryRow');
+  drag.on = true;
+  drag.from = drag.to = presets.indexOf(drag.tile.preset);
+  drag.scroll0 = row.scrollLeft;
+  drag.step = drag.tile.offsetWidth + parseFloat(getComputedStyle(row).columnGap);
+  try { drag.tile.setPointerCapture(drag.id); } catch {}
+  selectTile(drag.from, true);
+  row.classList.add('dragging');
+  drag.tile.classList.add('held');
+  requestAnimationFrame(dragFrame);
+}
+function dragFrame() {
+  if (!drag || !drag.on) return;
+  const row = $('galleryRow'), box = row.getBoundingClientRect(), edge = 90;
+  const pull = drag.x < box.left + edge ? drag.x - box.left - edge : Math.max(0, drag.x - box.right + edge);
+  if (pull) row.scrollLeft += Math.max(-edge, Math.min(edge, pull)) * 0.16;
+  const dx = drag.x - drag.x0 + row.scrollLeft - drag.scroll0, dy = (drag.y - drag.y0) * 0.35;
+  drag.lean += (Math.max(-14, Math.min(14, (drag.x - drag.last) * 0.9)) - drag.lean) * 0.18;
+  drag.last = drag.x;
+  drag.tile.style.translate = `${dx}px ${Math.max(-40, Math.min(40, dy))}px`;
+  drag.tile.style.rotate = `${drag.lean.toFixed(2)}deg`;
+  drag.to = Math.max(0, Math.min(presets.length - 1, drag.from + Math.round(dx / drag.step)));
+  tiles().forEach((x, i) => {
+    if (x === drag.tile || !x.preset) return;
+    const side = i > drag.from && i <= drag.to ? -1 : i < drag.from && i >= drag.to ? 1 : 0;
+    x.style.translate = side ? `${side * drag.step}px 0` : '';
+  });
+  requestAnimationFrame(dragFrame);
+}
+function dragEnd(keep) {
+  const d = drag;
+  drag = null;
+  if (!d || !d.on) return;
+  $('galleryRow').classList.remove('dragging');
+  d.tile.classList.remove('held');
+  justDragged = true; // the click that comes with letting go isn't one
+  setTimeout(() => { justDragged = false; });
+  if (keep && d.to !== d.from) placePreset(d.tile.preset, d.to);
+  else arrangeTiles();
+}
+let justDragged = false;
+window.addEventListener('pointermove', dragMove);
+window.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) dragEnd(true); });
+window.addEventListener('pointercancel', () => dragEnd(false));
+window.addEventListener('blur', () => dragEnd(false));
+
+// The tile under the pointer leans towards it, with a light on top.
+function leanTile(e, tile) {
+  if (drag || calm()) return;
+  const r = tile.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  tile.style.setProperty('--ry', `${((x - 0.5) * 22).toFixed(1)}deg`);
+  tile.style.setProperty('--rx', `${((0.5 - y) * 22).toFixed(1)}deg`);
+  tile.style.setProperty('--mx', `${(x * 100).toFixed(0)}%`);
+  tile.style.setProperty('--my', `${(y * 100).toFixed(0)}%`);
+}
 
 function renderGallery() {
   $('galleryOrder').value = presetOrder();
   const row = $('galleryRow');
+  drag = null;
+  row.classList.remove('dragging');
   row.textContent = '';
-  presets.forEach((p, i) => {
+  for (const p of presets) {
     const tile = document.createElement('button');
     tile.className = 'tile';
+    tile.preset = p;
     tile.append(iconNode(p.icon));
-    tile.draggable = true;
-    tile.ondragstart = (e) => { dragged = p; e.dataTransfer.effectAllowed = 'move'; tile.classList.add('dragged'); };
-    tile.ondragend = () => { dragged = null; renderGallery(); };
-    tile.ondragover = (e) => {
-      if (!dragged) return;
-      e.preventDefault();
-      const r = tile.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2;
-      tile.classList.toggle('drop-after', dragged !== p && after);
-      tile.classList.toggle('drop-before', dragged !== p && !after);
-    };
-    tile.ondragleave = () => tile.classList.remove('drop-after', 'drop-before');
-    tile.ondrop = (e) => {
-      if (!dragged || dragged === p) return;
-      e.preventDefault();
-      const rest = presets.filter((x) => x !== dragged);
-      placePreset(dragged, rest.indexOf(p) + (tile.classList.contains('drop-after') ? 1 : 0));
-    };
     if (p.id === settings.presetId) tile.classList.add('current');
-    tile.onclick = () => (galleryIndex === i ? choose(i) : selectTile(i));
-    tile.ondblclick = () => choose(i);
-    tile.oncontextmenu = (e) => { e.preventDefault(); selectTile(i); openEditor(p); };
+    const at = () => presets.indexOf(p);
+    tile.onpointerdown = (e) => grabTile(e, tile);
+    tile.onpointermove = (e) => leanTile(e, tile);
+    tile.onpointerleave = () => ['--rx', '--ry'].forEach((v) => tile.style.removeProperty(v));
+    tile.onclick = () => { if (!justDragged && galleryOpen()) galleryIndex === at() ? choose(at()) : selectTile(at()); };
+    tile.ondblclick = () => { if (!justDragged && galleryOpen()) choose(at()); };
+    tile.oncontextmenu = (e) => { e.preventDefault(); selectTile(at()); openEditor(p); };
     row.append(tile);
-  });
+  }
   const add = document.createElement('button');
   add.className = 'tile add';
   add.innerHTML = '<div class="tile-art"><span class="material-symbols-outlined">add</span></div>';
   add.onclick = () => openEditor(null);
   row.append(add);
-  selectTile(Math.min(galleryIndex, presets.length));
+  selectTile(Math.min(galleryIndex, presets.length), true);
 }
 
-function selectTile(i) {
-  const tiles = $('galleryRow').children;
-  galleryIndex = Math.max(0, Math.min(i, tiles.length - 1));
-  [...tiles].forEach((t, k) => t.classList.toggle('selected', k === galleryIndex));
-  const p = presets[galleryIndex];
-  $('galleryTitle').textContent = p ? p.name : t('Nuevo preajuste');
+function selectTile(i, quiet) {
+  const all = tiles(), row = $('galleryRow'), was = galleryIndex;
+  galleryIndex = Math.max(0, Math.min(i, all.length - 1));
+  all.forEach((x, k) => {
+    x.classList.toggle('selected', k === galleryIndex);
+    x.style.setProperty('--push', Math.abs(k - galleryIndex) === 1 ? `${(k - galleryIndex) * 7}px` : '0px');
+  });
+  const p = presets[galleryIndex], title = $('galleryTitle'), name = p ? p.name : t('Nuevo preajuste');
+  if (title.textContent !== name) {
+    title.textContent = name;
+    if (!quiet && !calm()) title.animate({ opacity: [0, 1], translate: [`${was <= galleryIndex ? 26 : -26}px 0`, '0 0'] }, { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  }
   $('galleryEdit').disabled = !p;
-  tiles[galleryIndex].focus({ preventScroll: true });
-  tiles[galleryIndex].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  const tile = all[galleryIndex];
+  tile.focus({ preventScroll: true });
+  if (!drag) row.scrollTo({ left: tile.offsetLeft + tile.offsetWidth / 2 - row.clientWidth / 2, behavior: quiet || calm() ? 'auto' : 'smooth' });
+}
+
+// The first time they are seen, the tiles come in one after another, from the selected one outwards.
+function enterTiles() {
+  if (calm()) return;
+  tiles().forEach((x, i) => {
+    const far = Math.min(8, Math.abs(i - galleryIndex));
+    x.animate({ opacity: [0, 1], translate: [`${Math.sign(i - galleryIndex) * 60}px 90px`, '0 0'], rotate: [`${Math.sign(i - galleryIndex) * 9}deg`, '0deg'], scale: [0.6, 1] },
+      { duration: 640, delay: far * 55, easing: SPRING, fill: 'backwards', id: 'enter' });
+  });
 }
 
 function choose(i) {
   const p = presets[i];
   if (!p) return openEditor(null);
+  const all = tiles();
   applyPreset(p);
+  if (!calm()) {
+    all.forEach((x, k) => x.animate(k === i ? { scale: [1, 1.7], opacity: [1, 0], zIndex: [4, 4] } : { translate: ['0 0', `${Math.sign(k - i) * 120}px 0`], opacity: [1, 0] },
+      { duration: 340, easing: 'cubic-bezier(0.4, 0, 0.7, 1)', fill: 'forwards' }));
+  }
   closeGallery();
   toast(p.name, 'palette');
 }
@@ -1250,9 +1365,11 @@ function openGallery() {
   gallery.classList.remove('hidden');
   document.body.classList.add('gallery-open');
   renderGallery();
+  enterTiles();
   wake();
 }
 function closeGallery() {
+  dragEnd(false);
   gallery.classList.add('hidden');
   document.body.classList.remove('gallery-open');
   closeEditor();

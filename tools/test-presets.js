@@ -55,6 +55,11 @@ async function open() {
     assert.strictEqual(await p.save('Zelda: Link?', PNG), 'Zelda- Link- (2).png');
     assert.strictEqual(await p.rename('Zelda- Link- (2).png', 'Zelda: Link?'), 'Zelda- Link- (2).png');
     assert.strictEqual(await p.rename('Zelda- Link- (2).png', 'Metroid'), 'Metroid.png');
+    assert.strictEqual(await p.save('Solo', PNG), 'Solo.png');
+    assert.strictEqual(await p.save('Solo', PNG), 'Solo (2).png');
+    fs.unlinkSync(path.join(DIR, 'alone', 'Solo.png'));
+    assert.strictEqual(await p.rename('Solo (2).png', 'Solo'), 'Solo.png'); // the plain name is free again
+    fs.unlinkSync(path.join(DIR, 'alone', 'Solo.png'));
     assert.strictEqual(await p.rename('Metroid.png', 'METROID'), 'METROID.png');
     assert.deepStrictEqual(await p.read(['METROID.png', 'gone.png', '../x.png']), { 'METROID.png': PNG });
     fs.writeFileSync(path.join(DIR, 'alone', 'fake.png'), 'not a picture');
@@ -127,7 +132,18 @@ async function open() {
       assert.strictEqual(await now(), 'Better name,Symbol,Old one');
       await page("(async () => { const s = cleanPreset(JSON.parse(JSON.stringify(presets[1]))); presets.splice(1, 1); presets.push(s); sortPresets(); savePresets(); })()");
       assert.strictEqual(await now(), 'Better name,Symbol,Old one');
-      await page("(() => { const row = $('galleryRow').children, d = new DataTransfer(), r = row[0].getBoundingClientRect(), send = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: d, clientX: r.left + 2 })); renderGallery(); send(row[2], 'dragstart'); send(row[0], 'dragover'); send(row[0], 'drop'); })()");
+      await page("openGallery(); $('galleryRow').children[2].getAnimations().length");
+      await sleep(900);
+      await page(`(async () => {
+        const row = $('galleryRow').children, x = middle(row[2]), to = middle(row[0]) - 10, tile = row[2];
+        const send = (type, at) => tile.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, button: 0, clientX: at, clientY: 300 }));
+        send('pointerdown', x);
+        for (let i = 1; i <= 8; i++) { send('pointermove', x + (to - x) * i / 8); await new Promise((r) => setTimeout(r, 30)); }
+        await new Promise((r) => setTimeout(r, 150));
+        send('pointerup', to); tile.click();
+      })()`);
+      assert.strictEqual(await page('galleryOpen()'), true); // letting go isn't a click
+      assert.strictEqual(await page("[...$('galleryRow').children].map((x) => x.preset ? x.preset.name : '+').join()"), 'Old one,Better name,Symbol,+');
       assert.strictEqual(await now(), 'Old one,Better name,Symbol');
       await order('name');
       assert.strictEqual(await now(), 'Better name,Old one,Symbol');

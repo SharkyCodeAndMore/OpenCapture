@@ -54,7 +54,9 @@ class PresetImages {
     if (!isFile(file)) throw new Error('bad name');
     const ext = path.extname(file), base = baseName(name);
     const now = file.slice(0, -ext.length);
-    if (now === base || (now.startsWith(base) && /^ \(\d+\)$/.test(now.slice(base.length)))) return file;
+    if (now === base) return file;
+    const numbered = now.startsWith(base) && /^ \(\d+\)$/.test(now.slice(base.length));
+    if (numbered && fs.existsSync(path.join(this.dir, base + ext))) return file; // another preset has the plain name
     const from = path.join(this.dir, file);
     if (!fs.existsSync(from)) return file;
     const next = now.toLowerCase() === base.toLowerCase() ? base + ext : this.free(base, ext.slice(1));
