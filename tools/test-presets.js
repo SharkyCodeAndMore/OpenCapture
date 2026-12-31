@@ -95,14 +95,48 @@ async function open() {
         $('editorName').value = 'New one'; await $('editorSave').onclick();
       })()`);
       assert.deepStrictEqual(files(), ['New one.webp', 'Old one.png']);
-      assert.strictEqual(await page("(async () => { const i = new Image(); i.src = presets[2].icon.image; await i.decode(); return i.width + 'x' + i.height; })()"), '512x512');
-      assert.strictEqual((await stored())[2].icon.image, undefined);
-      assert.strictEqual(await page("$('galleryRow').children[2].querySelector('img').naturalWidth"), 512);
+      assert.strictEqual(await page("(async () => { const i = new Image(); i.src = presets[0].icon.image; await i.decode(); return i.width + 'x' + i.height; })()"), '512x512');
+      assert.strictEqual((await stored())[0].icon.image, undefined);
+      assert.strictEqual(await page("$('galleryRow').children[0].querySelector('img').naturalWidth"), 512);
     });
     await step('renaming the preset renames its file', async () => {
-      await page("(async () => { openEditor(presets[2]); $('editorName').value = 'Better name'; await $('editorSave').onclick(); })()");
+      await page("(async () => { openEditor(presets[0]); $('editorName').value = 'Better name'; await $('editorSave').onclick(); })()");
       assert.deepStrictEqual(files(), ['Better name.webp', 'Old one.png']);
-      assert.strictEqual((await stored())[2].icon.file, 'Better name.webp');
+      assert.strictEqual((await stored())[0].icon.file, 'Better name.webp');
+    });
+    await step('the last preset used goes first, and stays there', async () => {
+      const use = (name) => page(`openGallery(); choose(presets.findIndex((p) => p.name === '${name}')); openGallery(); 0`);
+      await use('Symbol');
+      assert.deepStrictEqual((await stored()).map((p) => p.name), ['Symbol', 'Better name', 'Old one']);
+      assert.strictEqual(await page("$('galleryRow').children[0].querySelectorAll('img').length + $('galleryRow').children[1].querySelectorAll('img').length"), 1);
+      assert.strictEqual(await page('galleryIndex'), 0);
+      await use('Old one'); await use('Better name');
+      assert.deepStrictEqual((await stored()).map((p) => p.name), ['Better name', 'Old one', 'Symbol']);
+      assert.deepStrictEqual(files(), ['Better name.webp', 'Old one.png']);
+    });
+    await step('by name, by hand and back, and an imported preset returns to its place', async () => {
+      const now = async () => (await stored()).map((p) => p.name).join();
+      const order = (v) => page(`$('galleryOrder').value = '${v}'; $('galleryOrder').onchange({ target: $('galleryOrder') }); 0`);
+      const key = (k) => page(`galleryKey(new KeyboardEvent('keydown', { key: '${k}', shiftKey: true })); 0`);
+      await page("placePreset(presets[2], 0); 0");
+      assert.strictEqual(await now(), 'Symbol,Better name,Old one');
+      assert.strictEqual(await page("$('galleryOrder').value"), 'own');
+      await key('ArrowRight');
+      assert.strictEqual(await now(), 'Better name,Symbol,Old one');
+      await page("applyPreset(presets[2]); 0"); // using one doesn't move it
+      assert.strictEqual(await now(), 'Better name,Symbol,Old one');
+      await page("(async () => { const s = cleanPreset(JSON.parse(JSON.stringify(presets[1]))); presets.splice(1, 1); presets.push(s); sortPresets(); savePresets(); })()");
+      assert.strictEqual(await now(), 'Better name,Symbol,Old one');
+      await page("(() => { const row = $('galleryRow').children, d = new DataTransfer(), r = row[0].getBoundingClientRect(), send = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: d, clientX: r.left + 2 })); renderGallery(); send(row[2], 'dragstart'); send(row[0], 'dragover'); send(row[0], 'drop'); })()");
+      assert.strictEqual(await now(), 'Old one,Better name,Symbol');
+      await order('name');
+      assert.strictEqual(await now(), 'Better name,Old one,Symbol');
+      await order('own');
+      assert.strictEqual(await now(), 'Old one,Better name,Symbol');
+      await order('used');
+      assert.strictEqual(await now(), 'Old one,Better name,Symbol'); // Old one was the last one used
+      await page("applyPreset(findPreset(presets.find((p) => p.name === 'Better name').id)); renderGallery(); 0");
+      assert.strictEqual(await now(), 'Better name,Old one,Symbol');
     });
     await step('the backup carries the pictures, and reading it back turns them into files', async () => {
       const r = await page(`(async () => {
@@ -111,13 +145,13 @@ async function open() {
         await storeImages(clean);
         return clean.map((p) => [!!p.icon.image, p.icon.file || '']);
       })()`);
-      assert.deepStrictEqual(r, [[true, 'Old one (2).png'], [false, ''], [true, 'Better name (2).webp']]);
+      assert.deepStrictEqual(r, [[true, 'Better name (2).webp'], [true, 'Old one (2).png'], [false, '']]);
       for (const f of ['Old one (2).png', 'Better name (2).webp']) fs.unlinkSync(path.join(OUT, f));
     });
     await step('choosing an icon or deleting the preset puts its file in the Recycle Bin', async () => {
-      await page("(async () => { openEditor(presets[0]); $('editorClearImage').onclick(); await $('editorSave').onclick(); })()");
+      await page("(async () => { openEditor(presets[1]); $('editorClearImage').onclick(); await $('editorSave').onclick(); })()");
       await until('the first', () => files().join() === 'Better name.webp');
-      await page('deletePreset(presets[2]); 0');
+      await page('deletePreset(presets[0]); 0');
       await until('the second', () => files().length === 0);
     });
     await step('after closing, the picture comes from the file, also if the person changed it', async () => {

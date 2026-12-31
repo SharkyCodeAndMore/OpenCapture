@@ -946,6 +946,15 @@ function savePresets() {
     return false;
   }
 }
+// Order of the gallery, the same in every window: the last one used first, by name, or the person's own.
+const ORDER_KEY = 'oc-preset-order';
+const ORDERS = {
+  used: (a, b) => (b.used || 0) - (a.used || 0),
+  name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }),
+  own: (a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9),
+};
+const presetOrder = () => (ORDERS[localStorage.getItem(ORDER_KEY)] ? localStorage.getItem(ORDER_KEY) : 'used');
+function sortPresets() { presets.sort(ORDERS[presetOrder()]); }
 // Writes the pictures that aren't files yet, and gives the others the name of their preset.
 async function storeImages(list) {
   for (const p of list) {
@@ -1025,6 +1034,11 @@ function fillPresets(selected = settings.presetId || '') {
 }
 
 function applyPreset(p) {
+  if (presets.includes(p)) {
+    p.used = Math.max(Date.now(), ...presets.map((x) => (x.used || 0) + 1));
+    sortPresets();
+    savePresets();
+  }
   settings.color = { ...COLOR_NEUTRAL, ...p.color };
   settings.presetId = p.id;
   settings.gameName = p.name;
@@ -1114,6 +1128,7 @@ function iconNode(icon, big) {
     const img = document.createElement('img');
     img.src = icon.image;
     img.alt = '';
+    img.draggable = false; // the whole tile is what moves
     box.append(img);
   } else {
     box.style.background = (icon && icon.bg) || SWATCHES[0];
@@ -1126,13 +1141,56 @@ function iconNode(icon, big) {
   return box;
 }
 
+// Moving a preset by hand turns on the person's own order.
+let dragged = null;
+function placePreset(p, to) {
+  const rest = presets.filter((x) => x !== p);
+  rest.splice(to, 0, p);
+  presets = rest;
+  presets.forEach((x, i) => { x.pos = i; });
+  localStorage.setItem(ORDER_KEY, 'own');
+  savePresets();
+  galleryIndex = presets.indexOf(p);
+  fillPresets();
+  renderGallery();
+}
+$('galleryOrder').onchange = (e) => {
+  const order = e.target.value;
+  e.target.blur();
+  localStorage.setItem(ORDER_KEY, order);
+  if (order === 'own' && presets.some((p) => p.pos === undefined)) presets.forEach((p, i) => { p.pos = i; }); // starts from what is on screen
+  sortPresets();
+  savePresets();
+  galleryIndex = Math.max(0, presets.findIndex((p) => p.id === settings.presetId));
+  fillPresets();
+  renderGallery();
+};
+
 function renderGallery() {
+  $('galleryOrder').value = presetOrder();
   const row = $('galleryRow');
   row.textContent = '';
   presets.forEach((p, i) => {
     const tile = document.createElement('button');
     tile.className = 'tile';
     tile.append(iconNode(p.icon));
+    tile.draggable = true;
+    tile.ondragstart = (e) => { dragged = p; e.dataTransfer.effectAllowed = 'move'; tile.classList.add('dragged'); };
+    tile.ondragend = () => { dragged = null; renderGallery(); };
+    tile.ondragover = (e) => {
+      if (!dragged) return;
+      e.preventDefault();
+      const r = tile.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2;
+      tile.classList.toggle('drop-after', dragged !== p && after);
+      tile.classList.toggle('drop-before', dragged !== p && !after);
+    };
+    tile.ondragleave = () => tile.classList.remove('drop-after', 'drop-before');
+    tile.ondrop = (e) => {
+      if (!dragged || dragged === p) return;
+      e.preventDefault();
+      const rest = presets.filter((x) => x !== dragged);
+      placePreset(dragged, rest.indexOf(p) + (tile.classList.contains('drop-after') ? 1 : 0));
+    };
     if (p.id === settings.presetId) tile.classList.add('current');
     tile.onclick = () => (galleryIndex === i ? choose(i) : selectTile(i));
     tile.ondblclick = () => choose(i);
@@ -1188,10 +1246,16 @@ function galleryKey(e) {
     if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
     return;
   }
+  if (e.target === $('galleryOrder') && e.key !== 'Escape') return; // the list uses the arrows
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const step = (n) => {
+    if (!e.shiftKey) return selectTile(galleryIndex + n);
+    const p = presets[galleryIndex], to = galleryIndex + n;
+    if (p && to >= 0 && to < presets.length) placePreset(p, to);
+  };
   const actions = {
-    ArrowLeft: () => selectTile(galleryIndex - 1),
-    ArrowRight: () => selectTile(galleryIndex + 1),
+    ArrowLeft: () => step(-1),
+    ArrowRight: () => step(1),
     Home: () => selectTile(0),
     End: () => selectTile(presets.length),
     Enter: () => choose(galleryIndex),
@@ -1298,6 +1362,7 @@ $('editorSave').onclick = async () => {
     p = { id: newId(), name, color: { ...settings.color }, icon };
     presets.push(p);
   }
+  sortPresets();
   if (!savePresets()) return;
   if (settings.presetId === p.id || !target) applyPreset(p);
   reportPresence();
@@ -1470,7 +1535,9 @@ function cleanPreset(p) {
   const icon = typeof i.image === 'string' && /^data:image\/(webp|png|jpeg);base64,/.test(i.image)
     ? { image: i.image }
     : { symbol: SYMBOLS.includes(i.symbol) ? i.symbol : SYMBOLS[0], bg: HEX.test(i.bg) ? i.bg : SWATCHES[0] };
-  return { id: typeof p.id === 'string' && /^[\w-]{1,40}$/.test(p.id) ? p.id : newId(), name: p.name.trim().slice(0, 40), color, icon };
+  const place = {}; // so an imported preset goes back to where it was
+  for (const k of ['used', 'pos']) if (Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= Date.now() + 60000) place[k] = p[k];
+  return { id: typeof p.id === 'string' && /^[\w-]{1,40}$/.test(p.id) ? p.id : newId(), name: p.name.trim().slice(0, 40), color, icon, ...place };
 }
 $('presetsExport').onclick = async () => {
   if (!presets.length) return toast('Todavía no tienes preajustes', 'info');
@@ -1499,6 +1566,7 @@ $('presetsImport').onclick = async () => {
     const i = presets.findIndex((x) => x.id === p.id);
     if (i >= 0) { presets[i] = p; updated++; } else { presets.push(p); added++; }
   }
+  sortPresets();
   if (!savePresets()) { presets = before; return; }
   fillPresets();
   if (galleryOpen()) renderGallery();
@@ -1639,10 +1707,11 @@ async function readmeShots() {
   }
   savePresets();
   // Shows a game (they repeat if there are fewer than three) with its preset chosen.
+  const inOrder = [...presets];
   const play = async (i) => {
     img.src = games[i % games.length].image;
     await img.decode();
-    applyPreset(presets[i % games.length]);
+    applyPreset(inOrder[i % games.length]);
   };
   const shot = async (name) => {
     document.body.classList.remove('idle');

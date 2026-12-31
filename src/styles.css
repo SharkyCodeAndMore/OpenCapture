@@ -450,6 +450,12 @@ body.gallery-open #bar, body.gallery-open #status { display: none; }
   transform: scale(1.04);
   box-shadow: 0 0 0 4px var(--ring-gap), 0 0 0 8px var(--accent);
 }
+.gallery-actions select { width: auto; }
+.tile.dragged { opacity: 0.35; }
+.tile.drop-before, .tile.drop-after { position: relative; }
+.tile.drop-before::before, .tile.drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--accent); }
+.tile.drop-before::before { left: -13px; }
+.tile.drop-after::after { right: -13px; }
 .tile.current:not(.selected) { box-shadow: 0 0 0 3px var(--accent-mid); }
 .gallery-foot {
   display: flex;

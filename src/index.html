@@ -271,6 +271,11 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
     <header class="gallery-head">
       <span class="gallery-brand"><span class="material-symbols-outlined">palette</span> Preajustes</span>
       <div class="gallery-actions">
+        <select id="galleryOrder" title="Orden de los preajustes">
+          <option value="used">Último usado primero</option>
+          <option value="name">Por nombre</option>
+          <option value="own">A mi gusto</option>
+        </select>
         <button id="galleryEdit" class="text-btn"><span class="material-symbols-outlined">edit</span> Editar</button>
         <button id="galleryClose" class="icon-btn small" title="Cerrar (Esc)"><span class="material-symbols-outlined">close</span></button>
       </div>
@@ -281,6 +286,7 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
       <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> Elegir</span>
       <span><kbd>Enter</kbd> Usar</span>
       <span><kbd>E</kbd> Editar</span>
+      <span><kbd>Shift</kbd> <kbd>&larr;</kbd> <kbd>&rarr;</kbd> Mover</span>
       <span><kbd>Esc</kbd> Seguir sin cambiar</span>
     </footer>
 

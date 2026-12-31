@@ -51,6 +51,7 @@ Watch, hear and record your game console on your PC with a USB capture card.
 **What's new in this version** (1.3.0)
 
 - The pictures of your presets are now normal files, in Videos\OpenCapture\Preajustes, with the name of each preset. Open the folder from Settings.
+- The gallery starts with the last preset you used. You can also sort it by name or in your own order, by dragging.
 - Preset pictures are sharper: up to 512 x 512.
 - OpenCapture tells you if the capture card keeps disconnecting, and what to check.
 - Your presets move over by themselves, and the backup still includes the pictures.
@@ -89,6 +90,7 @@ Mira, escucha y graba tu consola en la PC con una capturadora USB.
 **What's new in this version** (1.3.0)
 
 - Las imágenes de tus preajustes ahora son archivos normales, en Videos\OpenCapture\Preajustes, con el nombre de cada preajuste. Abre la carpeta desde Ajustes.
+- La galería empieza con el último preajuste que usaste. También la puedes ordenar por nombre o a tu gusto, arrastrando.
 - Las imágenes de los preajustes se ven más nítidas: hasta 512 x 512.
 - OpenCapture avisa si la capturadora se desconecta seguido y te dice qué revisar.
 - Tus preajustes se pasan solos, y el respaldo sigue incluyendo las imágenes.
@@ -127,6 +129,7 @@ Regardez, écoutez et enregistrez votre console sur votre PC avec une carte d'ac
 **What's new in this version** (1.3.0)
 
 - Les images de vos préréglages sont maintenant des fichiers normaux, dans Vidéos\OpenCapture\Preajustes, au nom de chaque préréglage. Ouvrez le dossier depuis les Paramètres.
+- La galerie commence par le dernier préréglage utilisé. Vous pouvez aussi la trier par nom ou dans votre ordre, en les faisant glisser.
 - Les images des préréglages sont plus nettes : jusqu'à 512 x 512.
 - OpenCapture vous prévient si la carte d'acquisition se déconnecte sans arrêt et vous dit quoi vérifier.
 - Vos préréglages sont transférés tout seuls, et la sauvegarde contient toujours les images.
