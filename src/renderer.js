@@ -674,9 +674,10 @@ recorder.onError = (err) => queue(async () => {
 async function saveClip() {
   const r = await window.api.openClipsSave();
   if (r === 'missing') {
-    toast(appInfo.store ? 'Los clips los guarda OpenClips, otra app. No está instalada.' : 'Los clips ahora los guarda OpenClips. Descárgala en Ajustes > Clips', 'info');
+    toast(appInfo.store ? 'Los clips los guarda OpenClips, otra app. No está instalada.' : 'Los clips ahora los guarda OpenClips. Descárgala en Ajustes > Grabar', 'info');
+    toggle(colorPanel, false);
     toggle(panel, true);
-    $('openClipsStatus').scrollIntoView({ block: 'center' });
+    showTab('record');
   } else if (r === 'old') {
     toast('Actualiza OpenClips a la versión 0.4.0 o posterior para guardar clips desde OpenCapture. Mientras, usa la tecla de OpenClips.', 'info');
   } else if (r === 'closed') {
@@ -808,6 +809,7 @@ async function screenshot() {
 // ---------- Interface ----------
 
 const panel = $('settings');
+const colorPanel = $('colorPanel'); // on its own, at one side, so the game stays in sight
 const help = $('help');
 const toggle = (el, force) => el.classList.toggle('hidden', force === undefined ? undefined : !force);
 
@@ -817,7 +819,7 @@ function wake() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     const overBar = $('bar').matches(':hover');
-    const open = !panel.classList.contains('hidden') || !help.classList.contains('hidden') || !gallery.classList.contains('hidden');
+    const open = !panel.classList.contains('hidden') || !colorPanel.classList.contains('hidden') || !help.classList.contains('hidden') || !gallery.classList.contains('hidden');
     if (!overBar && !open && $('empty').classList.contains('hidden')) document.body.classList.add('idle');
   }, 2500);
 }
@@ -860,13 +862,28 @@ $('language').onchange = (e) => {
   });
 };
 help.onclick = (e) => { if (e.target === help) toggle(help, false); };
-$('settingsBtn').onclick = () => { toggle(panel); if (!panel.classList.contains('hidden')) refreshOpenClips(); };
+$('colorBtn').onclick = () => { toggle(panel, false); toggle(colorPanel); };
+$('colorClose').onclick = () => toggle(colorPanel, false);
+panel.onclick = (e) => { if (e.target === panel) toggle(panel, false); };
+$('settingsBtn').onclick = () => { toggle(colorPanel, false); toggle(panel); if (!panel.classList.contains('hidden')) refreshOpenClips(); };
+// Settings are split into tabs; it opens in the one used last.
+const TAB_KEY = 'oc-settings-tab';
+function showTab(name) {
+  const tabs = [...$('settingsTabs').querySelectorAll('button')];
+  if (!tabs.some((b) => b.dataset.tab === name)) name = 'input';
+  for (const b of tabs) b.classList.toggle('on', b.dataset.tab === name);
+  for (const s of $('settingsBody').children) s.classList.toggle('hidden', s.dataset.tab !== name);
+  $('settingsBody').scrollTop = 0;
+  localStorage.setItem(TAB_KEY, name);
+}
+for (const b of $('settingsTabs').querySelectorAll('button')) b.onclick = () => { b.blur(); showTab(b.dataset.tab); };
+showTab(localStorage.getItem(TAB_KEY));
 $('settingsClose').onclick = () => toggle(panel, false);
 $('fsBtn').onclick = () => window.api.toggleFullscreen();
 $('newWinBtn').onclick = () => window.api.newWindow();
 $('retryBtn').onclick = () => queue(restart);
 video.ondblclick = () => window.api.toggleFullscreen();
-video.onclick = () => toggle(panel, false);
+video.onclick = () => toggle(colorPanel, false);
 
 window.api.onFullscreen((on) => { setIcon($('fsBtn'), on ? 'fullscreen_exit' : 'fullscreen'); if (on) endWindowHint(); });
 
@@ -1226,6 +1243,7 @@ function choose(i) {
 
 function openGallery() {
   toggle(panel, false);
+  toggle(colorPanel, false);
   toggle(help, false);
   const cur = presets.findIndex((p) => p.id === settings.presetId);
   galleryIndex = cur >= 0 ? cur : 0;
@@ -1282,7 +1300,7 @@ function openEditor(p) {
   draftIcon = p ? { ...p.icon } : { symbol: SYMBOLS[presets.length % SYMBOLS.length], bg: SWATCHES[presets.length % SWATCHES.length] };
   $('editorTitle').textContent = t(p ? 'Editar preajuste' : 'Nuevo preajuste');
   $('editorHint').textContent = t(p
-    ? 'Para cambiar los colores de este preajuste, ajústalos en Ajustes y usa "Guardar colores actuales".'
+    ? 'Para cambiar los colores de este preajuste, ajústalos en "Color y luz" y usa "Guardar colores actuales".'
     : 'Se guarda con el color y la luz que tienes ahora.');
   $('editorName').value = p ? p.name : '';
   $('editorDelete').classList.toggle('hidden', !p);
@@ -1624,6 +1642,7 @@ window.addEventListener('keydown', (e) => {
       else if (!tutorial.classList.contains('hidden')) toggle(tutorial, false);
       else if (!help.classList.contains('hidden')) toggle(help, false);
       else if (!panel.classList.contains('hidden')) toggle(panel, false);
+      else if (!colorPanel.classList.contains('hidden')) toggle(colorPanel, false);
       else window.api.setFullscreen(false);
     },
     m: toggleMute,
@@ -1637,6 +1656,7 @@ window.addEventListener('keydown', (e) => {
     o: () => window.api.openFolder(),
     g: openGallery,
     a: () => $('settingsBtn').onclick(),
+    l: () => $('colorBtn').onclick(),
     h: () => toggle(help),
     '?': () => toggle(help),
   };
@@ -1735,8 +1755,11 @@ async function readmeShots() {
   await shot('about');
   toggle(about, false);
   await play(1);
+  toggle(colorPanel, true);
+  await shot('color');
+  toggle(colorPanel, false);
   toggle(panel, true);
-  $('colorRange').closest('section').scrollIntoView();
+  showTab('look');
   await shot('settings');
   toggle(panel, false);
   await play(2);
@@ -1899,9 +1922,10 @@ async function selftest() {
     const png = await presetImagePng(presets[0]);
     result.discordPng = await window.api.saveFile(FOLDERS.shots, 'discord-preajuste.png', new Uint8Array(await png.arrayBuffer()));
   } else if (!['about', 'banner', 'updated'].includes(appInfo.selftest)) {
-    toggle(panel, true);
+    const tab = new URLSearchParams(location.search).get('tab');
+    toggle(tab ? panel : colorPanel, true);
+    if (tab) showTab(tab);
   }
-  if (appInfo.selftest === 'fake') $('colorRange').closest('section').scrollIntoView();
   // Language: untranslated texts and Spanish leftovers (accents) in English.
   result.lang = I18N.getLang();
   result.i18nMissing = [...I18N.missing];

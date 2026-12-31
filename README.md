@@ -21,7 +21,7 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 - **Console off detection:** when only the capture card's "No Signal" screen is showing, the app reports no signal, so OpenClips stops recording and Discord shows "No signal".
 - **Multiple windows**, each with its own capture card, to watch more than one console at a time.
 - **Resolution and frame rate** settings, up to what the capture card supports (options up to 4K and 120 fps).
-- **Languages:** English, Spanish and French. Follows the Windows language, or choose it in Settings > Language.
+- **Languages:** English, Spanish and French. Follows the Windows language, or choose it in Settings > General.
 - **One-click updates:** a Windows notification and an in-app notice when a new version is ready; "Update now" closes the app, updates it and opens it again.
 
 ## Screenshots
@@ -49,6 +49,7 @@ Files are saved in `Videos\OpenCapture`, in the `Grabaciones` (recordings), `Cap
 | `Ctrl+N` | New window for another capture card |
 | `O` | Open the files folder |
 | `A` | Settings |
+| `L` | Color and light |
 | `G` | Preset gallery |
 | `V` (hold) | See the original picture, without color correction |
 | `H` | Shortcut help |

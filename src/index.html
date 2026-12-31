@@ -49,6 +49,7 @@
     <button id="recBtn" class="icon-btn" title="Grabar / detener (R)"><span class="material-symbols-outlined">radio_button_checked</span></button>
     <div class="sep"></div>
     <button id="galleryBtn" class="icon-btn" title="Galería de preajustes (G)"><span class="material-symbols-outlined">grid_view</span></button>
+    <button id="colorBtn" class="icon-btn" title="Color y luz (L)"><span class="material-symbols-outlined">light_mode</span></button>
     <button id="folderBtn" class="icon-btn" title="Abrir carpeta de archivos (O)"><span class="material-symbols-outlined">folder_open</span></button>
     <button id="newWinBtn" class="icon-btn" title="Nueva ventana para otra capturadora (Ctrl+N)"><span class="material-symbols-outlined">add_box</span></button>
     <button id="helpBtn" class="icon-btn" title="Atajos de teclado (H)"><span class="material-symbols-outlined">keyboard</span></button>
@@ -56,14 +57,58 @@
     <button id="fsBtn" class="icon-btn" title="Pantalla completa (F o F11)"><span class="material-symbols-outlined">fullscreen</span></button>
   </div>
 
-  <aside id="settings" class="panel hidden">
+  <aside id="colorPanel" class="panel hidden">
     <header>
-      <h2>Ajustes</h2>
-      <button id="settingsClose" class="icon-btn small"><span class="material-symbols-outlined">close</span></button>
+      <h2>Color y luz</h2>
+      <button id="colorClose" class="icon-btn small" title="Cerrar (Esc)"><span class="material-symbols-outlined">close</span></button>
     </header>
-
+    <div class="panel-body">
     <section>
-      <h3>Entrada</h3>
+      <p id="colorUnsupported" class="hint hidden">Este equipo no permite corregir el color en la tarjeta gráfica.</p>
+      <div id="colorControls">
+        <div class="preset-row">
+          <select id="presetSelect" aria-label="Preajuste"></select>
+          <button id="presetDelete" class="icon-btn small" title="Borrar este preajuste"><span class="material-symbols-outlined">delete</span></button>
+        </div>
+        <div class="preset-row">
+          <input id="presetName" type="text" maxlength="40" placeholder="Nombre para guardar el ajuste actual">
+          <button id="presetSave" class="icon-btn small" title="Guardar preajuste"><span class="material-symbols-outlined">save</span></button>
+        </div>
+        <h4>Luz</h4>
+        <div id="lightSliders"></div>
+        <h4>Color</h4>
+        <div id="colorSliders"></div>
+        <div class="btn-row">
+          <button id="compareBtn" class="text-btn" title="Mantén presionado para ver la señal original (o mantén V)"><span class="material-symbols-outlined">compare</span> Comparar</button>
+          <button id="imageReset" class="text-btn"><span class="material-symbols-outlined">restart_alt</span> Restablecer</button>
+        </div>
+        <label style="margin-top:16px">Rango de la señal
+          <select id="colorRange">
+            <option value="0">Sin cambio</option>
+            <option value="2">Completo a limitado (si se ve quemada o muy saturada)</option>
+            <option value="1">Limitado a completo (si se ve deslavada o gris)</option>
+          </select>
+        </label>
+        <p class="hint" style="margin-top:12px">Doble clic en un control lo regresa a cero. Se aplica a lo que ves, a las capturas y a lo que graba OpenClips; el grabador de OpenCapture guarda la señal original.</p>
+      </div>
+    </section>
+    </div>
+  </aside>
+
+  <div id="settings" class="modal hidden">
+    <div class="modal-card settings">
+      <nav id="settingsTabs" class="tabs">
+        <h2>Ajustes</h2>
+        <button data-tab="input"><span class="material-symbols-outlined">tv</span>Entrada</button>
+        <button data-tab="presets"><span class="material-symbols-outlined">grid_view</span>Preajustes</button>
+        <button data-tab="record"><span class="material-symbols-outlined">radio_button_checked</span>Grabar</button>
+        <button data-tab="look"><span class="material-symbols-outlined">palette</span>Apariencia</button>
+        <button data-tab="general"><span class="material-symbols-outlined">settings</span>General</button>
+      </nav>
+      <div class="settings-main">
+        <button id="settingsClose" class="icon-btn small" title="Cerrar (Esc)"><span class="material-symbols-outlined">close</span></button>
+        <div id="settingsBody" class="panel-body">
+    <section data-tab="input">
       <label>Capturadora de video
         <select id="videoDevice"></select>
       </label>
@@ -89,45 +134,17 @@
       </div>
       <p id="signalInfo" class="hint"></p>
     </section>
-
-    <section>
-      <h3>Imagen</h3>
-      <p id="colorUnsupported" class="hint hidden">Este equipo no permite corregir el color en la tarjeta gráfica.</p>
-      <div id="colorControls">
-        <label>Rango de la señal
-          <select id="colorRange">
-            <option value="0">Sin cambio</option>
-            <option value="2">Completo a limitado (si se ve quemada o muy saturada)</option>
-            <option value="1">Limitado a completo (si se ve deslavada o gris)</option>
-          </select>
-        </label>
-        <button id="openGallery" class="text-btn"><span class="material-symbols-outlined">grid_view</span> Galería de preajustes</button>
-        <div class="button-row">
-          <button id="presetsExport" class="text-btn" title="Guardar todos los preajustes en un archivo"><span class="material-symbols-outlined">download</span> Exportar</button>
-          <button id="presetsImport" class="text-btn" title="Agregar preajustes desde un archivo"><span class="material-symbols-outlined">upload</span> Importar</button>
-        </div>
-        <button id="presetsFolder" class="text-btn" style="margin-bottom:8px" title="Las imágenes que elegiste para tus preajustes"><span class="material-symbols-outlined">folder_open</span> Abrir carpeta de imágenes</button>
-        <div class="preset-row">
-          <select id="presetSelect" aria-label="Preajuste"></select>
-          <button id="presetDelete" class="icon-btn small" title="Borrar este preajuste"><span class="material-symbols-outlined">delete</span></button>
-        </div>
-        <div class="preset-row">
-          <input id="presetName" type="text" maxlength="40" placeholder="Nombre para guardar el ajuste actual">
-          <button id="presetSave" class="icon-btn small" title="Guardar preajuste"><span class="material-symbols-outlined">save</span></button>
-        </div>
-        <h4>Luz</h4>
-        <div id="lightSliders"></div>
-        <h4>Color</h4>
-        <div id="colorSliders"></div>
-        <div class="btn-row">
-          <button id="compareBtn" class="text-btn" title="Mantén presionado para ver la señal original (o mantén V)"><span class="material-symbols-outlined">compare</span> Comparar</button>
-          <button id="imageReset" class="text-btn"><span class="material-symbols-outlined">restart_alt</span> Restablecer</button>
-        </div>
-        <p class="hint" style="margin-top:8px">Doble clic en un control lo regresa a cero. Se aplica a lo que ves, a las capturas y a lo que graba OpenClips; el grabador de OpenCapture guarda la señal original.</p>
+    <section data-tab="presets">
+      <p class="hint">Cada preajuste guarda el color y la luz de un juego, con su nombre y su imagen.</p>
+      <button id="openGallery" class="text-btn"><span class="material-symbols-outlined">grid_view</span> Galería de preajustes</button>
+      <div class="button-row">
+        <button id="presetsExport" class="text-btn" title="Guardar todos los preajustes en un archivo"><span class="material-symbols-outlined">download</span> Exportar</button>
+        <button id="presetsImport" class="text-btn" title="Agregar preajustes desde un archivo"><span class="material-symbols-outlined">upload</span> Importar</button>
       </div>
+      <button id="presetsFolder" class="text-btn" title="Las imágenes que elegiste para tus preajustes"><span class="material-symbols-outlined">folder_open</span> Abrir carpeta de imágenes</button>
+      <p class="hint" style="margin-top:12px">El respaldo incluye las imágenes. Sirve para pasar tus preajustes a otra PC.</p>
     </section>
-
-    <section>
+    <section data-tab="record">
       <h3>Clips</h3>
       <p class="hint" data-i18n-html>Los clips los guarda <b>OpenClips</b>, otra app gratuita: graba en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste.</p>
       <p id="openClipsStatus" class="hint"></p>
@@ -136,8 +153,7 @@
         <button id="openClipsGet" class="text-btn hidden"><span class="material-symbols-outlined">download</span> Descargar OpenClips</button>
       </div>
     </section>
-
-    <section>
+    <section data-tab="record">
       <h3>Grabación</h3>
       <p id="recordWith" class="hint"></p>
       <label>Calidad de video
@@ -151,22 +167,7 @@
       <button id="openRoot" class="text-btn"><span class="material-symbols-outlined">folder_open</span> Abrir carpeta de archivos</button>
       <p id="rootPath" class="hint path"></p>
     </section>
-
-    <section>
-      <h3>Discord</h3>
-      <label class="check"><input id="discord" type="checkbox"> Mostrar "Jugando a OpenCapture" con el preajuste</label>
-      <p class="hint">Se ve "OpenCapture" y debajo el preajuste. Si mueves un control después de elegir el preajuste, dice "Ajuste personalizado".</p>
-      <p id="discordHint" class="hint hidden">Falta el ID de aplicación de Discord en esta versión.</p>
-      <h4>Imagen del preajuste en Discord</h4>
-      <p id="imagesStatus" class="hint"></p>
-      <button id="imagesImport" class="text-btn"><span class="material-symbols-outlined">add_link</span> Importar conexión</button>
-      <button id="imagesDisconnect" class="text-btn hidden"><span class="material-symbols-outlined">link_off</span> Desconectar</button>
-      <button id="imagesTutorial" class="text-btn"><span class="material-symbols-outlined">school</span> Tutorial</button>
-      <p class="hint" style="margin-top:8px">Discord solo muestra imágenes que estén en internet. Se conecta con tu propio almacenamiento, por ejemplo en Cloudflare.</p>
-    </section>
-
-    <section id="themeSection">
-      <h3>Apariencia</h3>
+    <section data-tab="look" id="themeSection">
       <h4>Tema</h4>
       <div id="themeGrid" class="theme-grid"></div>
       <label class="check"><input id="themeShare" type="checkbox"> Usar el mismo tema en mis apps</label>
@@ -180,8 +181,19 @@
       <div id="lookPreview" class="look-preview"><div class="scene"><img class="scene-bg" alt=""><div class="scene-dim"></div><img class="scene-char" alt=""></div><div class="look-tiles"><i></i><i></i><i></i></div></div>
       <div id="pictureSlots"></div>
     </section>
-
-    <section>
+    <section data-tab="general">
+      <h3>Discord</h3>
+      <label class="check"><input id="discord" type="checkbox"> Mostrar "Jugando a OpenCapture" con el preajuste</label>
+      <p class="hint">Se ve "OpenCapture" y debajo el preajuste. Si mueves un control después de elegir el preajuste, dice "Ajuste personalizado".</p>
+      <p id="discordHint" class="hint hidden">Falta el ID de aplicación de Discord en esta versión.</p>
+      <h4>Imagen del preajuste en Discord</h4>
+      <p id="imagesStatus" class="hint"></p>
+      <button id="imagesImport" class="text-btn"><span class="material-symbols-outlined">add_link</span> Importar conexión</button>
+      <button id="imagesDisconnect" class="text-btn hidden"><span class="material-symbols-outlined">link_off</span> Desconectar</button>
+      <button id="imagesTutorial" class="text-btn"><span class="material-symbols-outlined">school</span> Tutorial</button>
+      <p class="hint" style="margin-top:8px">Discord solo muestra imágenes que estén en internet. Se conecta con tu propio almacenamiento, por ejemplo en Cloudflare.</p>
+    </section>
+    <section data-tab="general">
       <h3>Idioma</h3>
       <label>Idioma de la app
         <select id="language">
@@ -192,18 +204,19 @@
         </select>
       </label>
     </section>
-
-    <section>
+    <section data-tab="general">
       <h3>Actualizaciones</h3>
       <p id="updateStatus" class="hint"></p>
       <button id="updateCheck" class="text-btn"><span class="material-symbols-outlined">refresh</span> Buscar actualizaciones</button>
       <button id="updateInstall" class="text-btn primary-btn hidden"><span class="material-symbols-outlined">restart_alt</span> Reiniciar y actualizar</button>
     </section>
-
-    <section>
+    <section data-tab="general">
       <button id="aboutOpen" class="text-btn"><span class="material-symbols-outlined">info</span> Acerca de OpenCapture</button>
     </section>
-  </aside>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="tutorial" class="modal hidden">
     <div class="modal-card tutorial">
@@ -223,7 +236,7 @@
 4. Ejecuta node crear-clave.js con la dirección que dio deploy, y guarda la huella que muestra en el secreto TOKEN_HASH (npx wrangler secret put TOKEN_HASH).
 5. No me muestres la clave. Al terminar, dime dónde quedó el archivo "OpenCapture imagenes Discord.json".
 
-Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</pre>
+Después yo lo importo en OpenCapture: Ajustes > General > Discord > Importar conexión.</pre>
       <button id="tutorialCopy" class="text-btn"><span class="material-symbols-outlined">content_copy</span> Copiar texto</button>
 
       <h4>A mano</h4>
@@ -236,7 +249,7 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
       <button id="tutorialGuide" class="text-btn"><span class="material-symbols-outlined">open_in_new</span> Ver la guía completa en GitHub</button>
 
       <h4>Al final</h4>
-      <p class="hint" data-i18n-html>Aquí en Ajustes > Discord da clic en <b>Importar conexión</b> y elige <b>Documentos\OpenCapture imagenes Discord.json</b>. Cuando diga "Conectado", borra ese archivo.</p>
+      <p class="hint" data-i18n-html>Aquí en Ajustes > General > Discord da clic en <b>Importar conexión</b> y elige <b>Documentos\OpenCapture imagenes Discord.json</b>. Cuando diga "Conectado", borra ese archivo.</p>
     </div>
   </div>
 
@@ -342,6 +355,7 @@ Después yo lo importo en OpenCapture: Ajustes > Discord > Importar conexión.</
         <dt><kbd>A</kbd></dt><dd>Ajustes</dd>
         <dt><kbd>Ctrl</kbd> <kbd>N</kbd></dt><dd>Nueva ventana para otra capturadora</dd>
         <dt><kbd>V</kbd> (mantener)</dt><dd>Ver la imagen original, sin corrección de color</dd>
+        <dt><kbd>L</kbd></dt><dd>Color y luz, sin dejar de ver el juego</dd>
         <dt><kbd>G</kbd></dt><dd>Galería de preajustes (flechas, Enter para usar, E para editar)</dd>
         <dt><kbd>H</kbd></dt><dd>Esta ayuda</dd>
       </dl>

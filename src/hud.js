@@ -6,7 +6,7 @@
   const PARTS = ['toasts', 'banner', 'bar'];
   const parts = PARTS.map($);
   const homes = parts.map((el) => { const mark = document.createComment(el.id); el.before(mark); return mark; });
-  const menus = ['settings', 'help', 'about', 'tutorial', 'gallery'].map($);
+  const menus = ['settings', 'colorPanel', 'help', 'about', 'tutorial', 'gallery'].map($);
   let hud = null, floating = false, visible = false, inside = false, hideTimer = null;
 
   function open() {

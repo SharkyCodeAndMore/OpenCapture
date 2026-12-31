@@ -160,7 +160,7 @@ function drawPicture(slot) {
 function placeCharacter() {
   const { url, conf, ratio } = pictures.character;
   const left = !!conf && conf.side === 'left';
-  const covered = !left && !panel.classList.contains('hidden') ? panel.offsetWidth : 0; // Settings are on the right
+  const covered = !left && !colorPanel.classList.contains('hidden') ? colorPanel.offsetWidth : 0; // it is on the right
   const wide = innerWidth - covered;
   const shown = !!url && wide >= 860;
   const measure = (w, h) => {
@@ -194,7 +194,7 @@ const waiting = $('empty');
 new MutationObserver(() => document.body.classList.toggle('waiting', !waiting.classList.contains('hidden')))
   .observe(waiting, { attributes: true, attributeFilter: ['class'] });
 document.body.classList.toggle('waiting', !waiting.classList.contains('hidden'));
-new MutationObserver(() => { if (pictures.character.url) placeCharacter(); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(() => { if (pictures.character.url) placeCharacter(); }).observe(colorPanel, { attributes: true, attributeFilter: ['class'] });
 window.addEventListener('resize', () => { if (pictures.character.url) placeCharacter(); });
 
 // ---------- Settings ----------

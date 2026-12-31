@@ -130,6 +130,7 @@ function createWindow() {
 
   win.setMenu(null);
   const query = { slot: String(slot) };
+  if (SELFTEST && process.env.SV_TAB) query.tab = process.env.SV_TAB; // tests: section of Settings to show
   if (SELFTEST && process.env.SV_LANG) query.lang = process.env.SV_LANG; // tests in another language
   win.loadFile(path.join(__dirname, 'index.html'), { query });
   win.once('ready-to-show', () => win.show());

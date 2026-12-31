@@ -251,10 +251,52 @@ body.idle .bar { opacity: 0; transform: translateX(-50%) translateY(10px); point
   bottom: 0;
   width: 340px;
   max-width: 100%;
-  padding: 16px 18px 24px;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border-left: 1px solid var(--line);
-  overflow-y: auto;
+}
+.panel > header { padding: 14px 18px 0; }
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--dash) transparent; padding: 16px 18px 24px; }
+.panel-body > section:not(.hidden) > :first-child { margin-top: 0; }
+.panel-body > section + section:not(.hidden) { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
+.panel-body > section.hidden + section:not(.hidden) { border-top: 0; margin-top: 0; padding-top: 0; }
+.modal-card.settings {
+  display: grid;
+  grid-template-columns: 178px 1fr;
+  width: 780px;
+  height: min(560px, 100%);
+  padding: 0;
+  overflow: hidden;
+}
+.settings-main { position: relative; min-width: 0; min-height: 0; display: flex; }
+.settings-main > .icon-btn { position: absolute; top: 10px; right: 12px; z-index: 1; }
+.settings-main .panel-body { padding: 22px 56px 24px 26px; }
+.settings-main select { max-width: 380px; }
+.tabs { display: flex; flex-direction: column; gap: 2px; padding: 18px 10px; border-right: 1px solid var(--line); background: var(--chip); overflow-y: auto; }
+.tabs h2 { margin: 0 10px 14px; }
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tabs button:hover { color: var(--text); background: var(--btn); }
+.tabs button.on { color: var(--text); background: var(--btn-hover); }
+.tabs button.on .material-symbols-outlined { color: var(--accent); }
+.tabs .material-symbols-outlined { font-size: 20px; }
+@media (max-width: 620px) {
+  .modal-card.settings { grid-template-columns: 54px 1fr; }
+  .tabs h2 { display: none; }
+  .tabs button { font-size: 0; gap: 0; justify-content: center; }
+  .settings-main .panel-body { padding: 22px 48px 24px 18px; }
 }
 .panel header, .modal-card header {
   display: flex;

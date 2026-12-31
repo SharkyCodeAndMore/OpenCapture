@@ -84,5 +84,5 @@ What OpenCapture does with it:
 
 ## 5. Each app leads to the other
 
-- OpenCapture, in **Settings > Clips**: opens OpenClips if it is installed, or links to its download page.
+- OpenCapture, in **Settings > Record**: opens OpenClips if it is installed, or links to its download page.
 - OpenClips: suggests OpenCapture for console gaming and opens it if it is installed (`%LOCALAPPDATA%\Programs\opencapture\OpenCapture.exe`), or links to https://github.com/SharkyCodeAndMore/OpenCapture/releases/latest.
