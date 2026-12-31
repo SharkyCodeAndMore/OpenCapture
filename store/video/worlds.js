@@ -153,6 +153,7 @@ function woods() {
     chase: (x, y, k) => [[x - mix(4.4, 3.6, k), 2.0 + y * 0.6, mix(1.8, 0.9, k)], [x + 4.2, 1.0 + y * 0.5, -0.2], 52],
     front: (x, y, k) => [[x + mix(5.4, 4.4, k), 0.75 + y * 0.3, mix(3.2, 2.4, k)], [x - 0.4, 0.95 + y * 0.55, -0.4], 40],
     wide: (x, y, k) => [[x + mix(-9, 3, k), mix(2.4, 5.2, k), mix(12, 17, k)], [x + 2.5, 2.7, -4], 42],
+    under: (x, y, k) => [[x + mix(3.9, 3.1, k), 4.1, 13.2], [x + 0.2, 4.0, 0], 40], // the fox at the bottom, with room for a title over it
     flat: (x) => [[x + 1.6, 2.9, 13.2], [x + 2.2, 2.3, 0], 36],
   };
   return { scene, cam, bloom: 0.16, at(t, { shot = 'side', from = 0, k = 0 } = {}) {

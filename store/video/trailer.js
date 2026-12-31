@@ -126,7 +126,7 @@ const SCENES = [
   }],
   [1, async (t) => { game(c, 'orbit', t + 0.5, { shot: 'chase', from: 1, k: (t + 0.5) / 1.5 }); }],
   [4, async (t, left) => {
-    game(a2d, 'woods', t, { shot: 'wide', from: 13.2, k: t / 4 }); const flat = dull(A, { range: 2, saturation: -42, contrast: -38, exposure: -6 }), k = lookAt(t), good = fixed(flat, k ? LOOK(k) : {}); c.drawImage(good, 0, 0);
+    game(a2d, 'woods', t, { shot: 'wide', from: 9.2, k: t / 4 }); const flat = dull(A, { range: 2, saturation: -42, contrast: -38, exposure: -6 }), k = lookAt(t), good = fixed(flat, k ? LOOK(k) : {}); c.drawImage(good, 0, 0);
     const wipe = t < 2.5 ? 0 : t < 3.05 ? smooth((t - 2.5) / 0.55) * 0.54 : 0.54 - smooth((t - 3.15) / 0.6) * 0.54; // before and after
     if (wipe > 0.001) { const x = W * wipe; c.save(); c.beginPath(); c.rect(0, 0, x, H); c.clip(); c.drawImage(flat, 0, 0); c.restore(); c.fillStyle = '#fff'; c.fillRect(x - 4, 0, 8, H); c.beginPath(); c.arc(x, H / 2, 36, 0, 7); c.fill(); c.fillStyle = INK; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(x + q * 22, H / 2); c.lineTo(x + q * 8, H / 2 - 12); c.lineTo(x + q * 8, H / 2 + 12); c.fill(); }
       const tag = (s, px, al) => { c.save(); font(38, 800); const w = c.measureText(s).width + 56; c.fillStyle = INK; c.beginPath(); c.roundRect(al ? px : px - w, 180, w, 70, 35); c.fill(); c.fillStyle = '#fff'; c.fillText(s, (al ? px : px - w) + 28, 228); c.restore(); }; if (wipe > 0.2) { tag(T.before, x - 30, 0); tag(T.after, x + 30, 1); } }
@@ -153,11 +153,12 @@ const SCENES = [
     burst(W / 2, 440, n ? l : 9, 1050, 30); low(0.6); title(T.f, t - 0.2, left, W / 2, 965, 124); c.save(); line(THEMES[n][1][lang], n ? 0.18 + l : t - 0.5, left, W / 2, 1036, 48, HOT); c.restore();
   }],
   [6, async (t) => {
-    game(c, 'woods', t * 0.8, { shot: 'wide', from: 17.4, k: t / 6, bare: true }); shade(0.62 * smooth(t / 0.5));
-    const k = pop((t - 0.05) / 0.5), y = mix(520, 330, smooth((t - 0.75) / 0.45)), lens = smooth((t - 0.3) / 0.4); burst(W / 2, y, t - 0.3, 620, 24);
+    // The woods are 20 s long: starting later than 13 s, the ground would end under the fox.
+    game(c, 'woods', t * 0.8, { shot: 'under', from: 10.42, k: t / 6, bare: true }); { const a = smooth(t / 0.5), g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(20,8,40,${0.62 * a})`); g.addColorStop(0.68, `rgba(20,8,40,${0.6 * a})`); g.addColorStop(0.82, `rgba(20,8,40,${0.12 * a})`); g.addColorStop(1, 'rgba(20,8,40,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    const k = pop((t - 0.05) / 0.5), y = mix(470, 235, smooth((t - 0.75) / 0.45)), lens = smooth((t - 0.3) / 0.4); burst(W / 2, y, t - 0.3, 620, 24);
     c.save(); c.translate(W / 2, y); c.scale(k * 1.05, k * 1.05); c.rotate((1 - k) * -0.5); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 60; c.shadowOffsetY = 24; c.fillStyle = '#0b0b0b'; c.beginPath(); c.roundRect(-160, -160, 320, 320, 72); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = '#fff'; c.lineWidth = 24; c.lineCap = c.lineJoin = 'round';
     const q = 92 + (1 - lens) * 46, m = 52, beat = 1 + 0.12 * Math.exp(-((t + 1e-6) % 0.5) * 9) * (t > 1 && t < 4.5 ? 1 : 0); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.beginPath(); c.moveTo(a * (q - m), b * q); c.lineTo(a * q, b * q); c.lineTo(a * q, b * (q - m)); c.stroke(); } c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 49 * lens * beat, 0, 7); c.fill(); c.restore();
-    title('OpenCapture', t - 1, 9, W / 2, 690, 220, { gap: 0 }); line(T.g, t - 1.5, 9, W / 2, 800, 62, HOT); line(T.n, t - 2, 9, W / 2, 886, 38);
+    title('OpenCapture', t - 1, 9, W / 2, 585, 220, { gap: 0 }); line(T.g, t - 1.5, 9, W / 2, 690, 62, HOT); line(T.n, t - 2, 9, W / 2, 768, 38);
   }],
 ];
 const STARTS = SCENES.reduce((a, [s]) => [...a, a.at(-1) + s], [0]);
