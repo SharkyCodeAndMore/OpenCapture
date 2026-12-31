@@ -613,6 +613,11 @@ function resumeWithClips() {
   queue(beginRecording);
 }
 
+// The console is off or asleep: the capture card only sends its "No Signal" picture.
+function noPicture() {
+  toast('La consola no está mandando imagen. Enciéndela o despiértala e intenta de nuevo.', 'videocam_off', true);
+}
+
 async function beginRecording() {
   if (isRecording()) return;
   if (!liveTrack(videoStream, 'video')) return toast('No hay señal para grabar', 'videocam_off');
@@ -673,6 +678,8 @@ recorder.onError = (err) => queue(async () => {
 // OpenClips saves the clips: here we only ask for one. OpenClips shows its own notice,
 // so an OpenCapture notice doesn't end up inside the next clip.
 async function saveClip() {
+  // Without signal, OpenClips has already gone back to the desktop and the clip would be of that.
+  if (noSignal && !clips.here) return noPicture();
   const r = await window.api.openClipsSave();
   if (r === 'missing') {
     offerOpenClips();
@@ -790,6 +797,7 @@ const toggleRecording = () => queue(() => {
     waitForClips(false);
     return window.api.openClipsStop(cancel);
   }
+  if (noSignal) return noPicture();
   return beginRecording();
 });
 

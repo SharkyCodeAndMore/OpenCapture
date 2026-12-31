@@ -235,6 +235,15 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
       say(A, 'yes'); await is('on', { on: true }); answer(3);
       await press(); await is('forgotten', { on: false }); await none("couldn't be opened"); answer(0); await idle();
     });
+    await step('console without signal: says so and sends no orders', async () => {
+      say(0, 'no'); forget(); await until('the desktop', async () => !(await one('clips.here')));
+      for (const go of ['toggleRecording(); 0', 'saveClip(); 0']) {
+        await one(`$('toasts').replaceChildren(); noSignal = true; ${go}`);
+        await said("isn't sending a picture");
+      }
+      await one('noSignal = false; 0');
+      assert.deepStrictEqual(orders(), []);
+    });
     await step('older version: gets no orders', async () => {
       install({}); fs.rmSync(file('estado.json'));
       await none('Update OpenClips');

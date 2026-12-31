@@ -140,6 +140,7 @@
     ['OpenClips está grabando otra ventana. Detén esa grabación primero.', 'OpenClips is recording another window. Stop that recording first.', 'OpenClips enregistre une autre fenêtre. Arrêtez d\'abord cet enregistrement.'],
     ['OpenClips está guardando otra grabación. Intenta de nuevo en un momento.', 'OpenClips is saving another recording. Try again in a moment.', 'OpenClips sauvegarde un autre enregistrement. Réessayez dans un instant.'],
     ['OpenClips todavía está en otra ventana de OpenCapture. Intenta de nuevo en un momento.', 'OpenClips is still on another OpenCapture window. Try again in a moment.', 'OpenClips est encore sur une autre fenêtre d\'OpenCapture. Réessayez dans un instant.'],
+    ['La consola no está mandando imagen. Enciéndela o despiértala e intenta de nuevo.', 'The console isn\'t sending a picture. Turn it on or wake it up and try again.', 'La console n\'envoie pas d\'image. Allumez-la ou réveillez-la, puis réessayez.'],
     ['No hay señal para grabar', 'There\'s no signal to record', 'Aucun signal à enregistrer'],
     ['Queda muy poco espacio en el disco ({gb} GB). Libera espacio para grabar.', 'Very little disk space left ({gb} GB). Free up space to record.', 'Il reste très peu d\'espace disque ({gb} Go). Libérez de l\'espace pour enregistrer.'],
     ['Grabando', 'Recording', 'Enregistrement en cours'],
