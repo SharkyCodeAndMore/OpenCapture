@@ -552,12 +552,13 @@ function toggleMute() {
 }
 
 // ---------- Recording, screenshots and clips (OpenClips) ----------
-// OpenClips records this window when it is open and understands the order. Otherwise, OpenCapture
+// OpenClips takes care of the recordings: if it is closed, it is opened. Without it, OpenCapture
 // records with its own encoder. Whoever started a recording ends it.
 
 let clips = { open: false, here: false, recording: 'no' }; // what OpenClips says about this window
 let clipsOrder = null; // OpenClips was asked to record and hasn't said it is doing it yet
 let resumeClips = false; // like resumeRec, for a recording OpenClips was making
+let clipsManages = false; // OpenClips is installed and records: the bar leaves its buttons to it
 const isRecording = () => recorder.recording || clips.recording === 'yes';
 
 function waitForClips(on) {
@@ -618,7 +619,12 @@ async function beginRecording() {
   if (isRecording()) return;
   if (!liveTrack(videoStream, 'video')) return toast('No hay señal para grabar', 'videocam_off');
   waitForClips(true);
-  const r = await window.api.openClipsRecord();
+  let r = await window.api.openClipsRecord();
+  if (r === 'closed') {
+    toast('Abriendo OpenClips para grabar', 'open_in_new');
+    if (await window.api.openClipsWake()) r = await window.api.openClipsRecord();
+    if (r === 'ok') waitForClips(true); // the time it took to open doesn't count
+  }
   if (r === 'ok') return; // no notice here: it would end up in the video, and OpenClips shows its own
   waitForClips(false);
   if (r === 'other') return toast('OpenClips está grabando otra ventana. Detén esa grabación primero.', 'error', true);
@@ -629,24 +635,20 @@ async function beginRecording() {
   toast({
     missing: appInfo.store ? 'Grabando' : 'Grabando con OpenCapture: OpenClips no está instalada',
     old: 'Grabando con OpenCapture: actualiza OpenClips para grabar con ella',
-    closed: 'Grabando con OpenCapture: OpenClips está cerrada',
+    closed: 'Grabando con OpenCapture: OpenClips no se pudo abrir',
   }[r] || 'Grabando con OpenCapture: OpenClips no respondió', 'radio_button_checked');
   return file;
 }
 
 function updateIndicators() {
   const on = isRecording();
+  $('recBtn').classList.toggle('hidden', clipsManages && !recorder.recording);
   $('recBtn').classList.toggle('active', on);
   $('recBtn').classList.toggle('waiting', !on && (!!clipsOrder || resumeClips));
   $('recBtn').disabled = !recorder.recording && clips.recording === 'saving';
   setIcon($('recBtn'), on ? 'stop_circle' : 'radio_button_checked');
   // OpenClips records what the window shows, so the red mark would end up in the video.
   $('recPill').classList.toggle('hidden', !recorder.recording || clips.recording === 'yes');
-
-  const v = recorder.vInfo;
-  $('encInfo').textContent = recorder.running && v
-    ? t('Codificando {w} x {h} a {fps} fps, {mbps} Mbps ({how}).', { w: v.width, h: v.height, fps: v.fps, mbps: Math.round(v.bitrate / 1e6), how: t(v.hardware ? 'tarjeta gráfica' : 'automático') })
-    : t('El codificador se enciende solo mientras grabas.');
 }
 
 // Turns the encoder on or off as needed (only while recording).
@@ -681,7 +683,8 @@ async function saveClip() {
   } else if (r === 'old') {
     toast('Actualiza OpenClips a la versión 0.4.0 o posterior para guardar clips desde OpenCapture. Mientras, usa la tecla de OpenClips.', 'info');
   } else if (r === 'closed') {
-    toast('Abre OpenClips para guardar clips', 'info');
+    // There is nothing to save yet: it keeps the last minutes only while it is open.
+    toast(await window.api.openClipsWake() ? 'OpenClips estaba cerrada y ya se abrió. Los clips se guardan a partir de ahora.' : 'OpenClips no se pudo abrir', 'info');
   }
   return r;
 }
@@ -690,17 +693,23 @@ async function refreshOpenClips() {
   const st = await window.api.openClipsStatus();
   const ver = st.version ? ' ' + t('(versión {v})', { v: st.version }) : '';
   $('openClipsStatus').textContent = !st.installed
-    ? t('No está instalada.')
+    ? t('OpenClips no está instalada.')
     : !st.canSave ? t('Instalada{ver}. Actualízala a la 0.4.0 o posterior para guardar clips con C o F9; mientras, usa su propia tecla.', { ver })
     : st.running ? t('Instalada y abierta{ver}. Usa C, F9 o su propia tecla para guardar un clip.', { ver }) : t('Instalada{ver}, pero cerrada.', { ver });
-  $('recordWith').textContent = st.installed && !st.canRecord
-    ? t('Tu versión de OpenClips todavía no graba desde aquí: actualízala. Mientras, graba OpenCapture.')
-    : t('Con OpenClips abierta, el botón de grabar y la tecla R graban con ella: la calidad y la carpeta de esas grabaciones se eligen en OpenClips. Lo de abajo se usa cuando graba OpenCapture.');
+  const theirs = st.installed && st.canRecord;
+  clipsManages = theirs;
+  updateIndicators();
+  $('recordWith').textContent = theirs ? t('OpenClips se encarga de todo: ahí eliges la calidad, el audio y la carpeta. Si está cerrada, se abre sola al grabar.')
+    : st.installed ? t('Tu versión de OpenClips todavía no graba desde aquí: actualízala. Mientras, graba OpenCapture.')
+    : t('OpenCapture graba por su cuenta. Con OpenClips, otra app gratuita, también puedes guardar clips de lo que acaba de pasar.');
+  $('qualityRow').classList.toggle('hidden', theirs); // it only counts when OpenCapture records
+  $('filesHint').textContent = theirs ? t('Las capturas se guardan en la carpeta de OpenCapture.') : t('Las capturas y las grabaciones se guardan en la carpeta de OpenCapture.');
   $('openClipsOpen').classList.toggle('hidden', !st.installed);
   // The rules of Microsoft Store don't allow offering an app that isn't in the Store.
   $('openClipsGet').classList.toggle('hidden', st.installed || appInfo.store);
   return st;
 }
+refreshOpenClips();
 $('openClipsOpen').onclick = async () => { await window.api.openClipsOpen(); setTimeout(refreshOpenClips, 2500); };
 $('openClipsGet').onclick = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips/releases/latest');
 
@@ -829,7 +838,6 @@ window.addEventListener('mousedown', wake);
 $('muteBtn').onclick = toggleMute;
 $('volume').oninput = (e) => setVolume(Number(e.target.value));
 $('shotBtn').onclick = () => queue(screenshot);
-$('clipBtn').onclick = () => saveClip();
 $('recBtn').onclick = toggleRecording;
 $('folderBtn').onclick = () => window.api.openFolder();
 $('openRoot').onclick = () => window.api.openFolder();

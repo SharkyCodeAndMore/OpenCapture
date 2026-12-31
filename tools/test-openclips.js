@@ -15,7 +15,9 @@ fs.writeFileSync(file('OpenClips.exe'), ''); // never run: tests run orders.js i
 fs.writeFileSync(file('orders.js'), `
 const fs = require('fs'), path = require('path');
 fs.appendFileSync(path.join(__dirname, 'orders.txt'), process.argv[2] + '\\n');
-process.exit(Number(fs.readFileSync(path.join(__dirname, 'code.txt'), 'utf8')));
+const code = path.join(__dirname, 'code.txt'), wakes = path.join(__dirname, 'wakes.txt');
+if (process.argv[2] === '--open' && fs.existsSync(wakes)) { fs.writeFileSync(path.join(__dirname, 'estado.json'), fs.readFileSync(wakes)); fs.writeFileSync(code, '0'); }
+process.exit(Number(fs.readFileSync(code, 'utf8')));
 `);
 const install = (extra) => fs.writeFileSync(file('app.json'), JSON.stringify({ app: 'OpenClips', version: '0.9.2', exe: file('OpenClips.exe'), ...extra }));
 const answer = (code) => fs.writeFileSync(file('code.txt'), String(code));
@@ -219,9 +221,22 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
       await sleep(1500);
     };
     const endOwn = async () => { await press(); await is('own recorder stopped', { own: false, on: false, pill: false }); await clear(); };
-    await step('closed (code 3): OpenCapture records, and ends it itself even if OpenClips opens', async () => {
+    await step('closed: the button and the clip key open it, and it is the one recording', async () => {
+      const closed = () => { fs.rmSync(file('estado.json'), { force: true }); answer(3); };
+      fs.writeFileSync(file('wakes.txt'), JSON.stringify({ app: 'OpenClips', pid: process.pid, hwnd: A, recording: 'no', paused: false }));
+      closed(); await press(); await said('Opening OpenClips');
+      await until('the order again', () => orders().length === 3);
+      assert.deepStrictEqual(orders(), ['--grabar', '--open', '--grabar']);
+      await is('waiting', { waiting: true, own: false, encoder: false });
+      say(A, 'yes'); await is('on', { on: true, own: false }); await idle();
+      fs.rmSync(file('wakes.txt'));
+      await one('refreshOpenClips()');
+      assert.strictEqual(await one("$('qualityRow').classList.contains('hidden')"), true);
+      assert.strictEqual(await one("$('recBtn').classList.contains('hidden')"), true); // the bar leaves it to OpenClips
+    });
+    await step('closed (code 3) and it doesn\'t open: OpenCapture records, and ends it itself even if OpenClips opens', async () => {
       fs.rmSync(file('estado.json')); answer(3);
-      await own('OpenClips is closed');
+      await own("OpenClips couldn't be opened");
       answer(0); say(A, 'no'); await sleep(800); forget();
       await endOwn();
       assert.deepStrictEqual(orders(), []);
@@ -229,7 +244,7 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
     await step('closed, with a file left over that still says "yes"', async () => {
       say(A, 'yes'); await is('on', { on: true }); answer(3);
       await press(); await is('forgotten', { on: false });
-      await own('OpenClips is closed'); await endOwn(); answer(0); await idle();
+      await own("OpenClips couldn't be opened"); await endOwn(); answer(0); await idle();
     });
     await step('older version: gets no orders', async () => {
       install({}); fs.rmSync(file('estado.json'));
@@ -237,7 +252,9 @@ const KEY = "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbl
       assert.deepStrictEqual(orders(), []);
     });
     await step('not installed: OpenCapture records', async () => {
-      fs.rmSync(file('app.json')); await own("isn't installed"); await endOwn();
+      fs.rmSync(file('app.json')); await one('refreshOpenClips()');
+      assert.strictEqual(await one("$('recBtn').classList.contains('hidden') || $('qualityRow').classList.contains('hidden')"), false);
+      await own("isn't installed"); await endOwn();
       assert.deepStrictEqual(orders(), []);
     });
     await step('no text without a translation', async () => {

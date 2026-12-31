@@ -1,6 +1,6 @@
 # How OpenCapture and OpenClips connect
 
-OpenCapture shows the console; [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips) saves the clips and, when it is open, makes the recordings. The two apps talk through local files and a command-line flag. No network or services are involved.
+OpenCapture shows the console; [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips) saves the clips and makes the recordings. The two apps talk through local files and a command-line flag. No network or services are involved.
 
 File names and keys (`estado.json`, `--guardar`, etc.) are in Spanish because both apps already use them; they are part of the contract and stay as they are.
 
@@ -75,7 +75,8 @@ What OpenCapture does with it:
 
 - The button follows `recording` only when `hwnd` is that window, so it also changes when the recording starts or ends with the OpenClips key. With `saving`, it is disabled.
 - If OpenClips is recording another window, nothing is sent and the user is told.
-- If OpenClips isn't installed, is closed or is an older version, OpenCapture records by itself and says so. A recording always ends with the app that started it.
+- If OpenClips is closed, OpenCapture runs its .exe, waits up to 15 seconds for `estado.json` and sends `--grabar` again. The clip key opens it too, although there is nothing to save yet.
+- If OpenClips isn't installed, doesn't open or is an older version, OpenCapture records by itself and says so. A recording always ends with the app that started it.
 - If the capture card disconnects, it sends `--detener`. When the signal returns, it sends `--grabar` once OpenClips has finished the previous file and reports that window again. OpenClips only looks at the window in front, so with another app in front it resumes on returning to OpenCapture. It doesn't resume a recording the user stopped.
 - Closing the window sends `--detener`. Changing the language or updating asks to stop the recording first.
 - OpenClips records what the window shows: OpenCapture hides its red recording mark and holds the update notice until the end.

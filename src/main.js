@@ -821,14 +821,25 @@ ipcMain.handle('openclips:status', async () => {
   const info = openClipsInfo();
   return { installed: !!info.exe, version: info.version, canSave: info.canSave, canRecord: info.canRecord, running: info.exe ? await openClipsRunning() : false };
 });
-ipcMain.handle('openclips:open', () => {
+function openOpenClips() {
   const exe = openClipsExe();
   if (!exe) return false;
+  if (SELFTEST) return orderClips('--open') && true;
   // Detached: otherwise Windows would close OpenClips along with OpenCapture.
   const child = spawn(exe, [], { detached: true, stdio: 'ignore' });
   child.on('error', () => {});
   child.unref();
   return true;
+}
+ipcMain.handle('openclips:open', openOpenClips);
+// Opens it if it is closed, and waits until it says it is ready. It starts in the tray, without a window.
+ipcMain.handle('openclips:wake', async () => {
+  if (!openOpenClips()) return false;
+  for (let i = 0; i < (SELFTEST ? 15 : 75); i++) {
+    await sleep(200);
+    if (await readClipsWhole()) return true;
+  }
+  return false;
 });
 ipcMain.handle('openclips:save', async () => {
   const info = openClipsInfo();

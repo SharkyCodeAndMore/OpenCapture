@@ -45,8 +45,7 @@
     <input id="volume" type="range" min="0" max="100" value="100" title="Volumen (flechas arriba / abajo)">
     <div class="spacer"></div>
     <button id="shotBtn" class="icon-btn" title="Captura de pantalla (S o F12)"><span class="material-symbols-outlined">photo_camera</span></button>
-    <button id="clipBtn" class="icon-btn" title="Guardar clip con OpenClips (C o F9)"><span class="material-symbols-outlined">replay_30</span></button>
-    <button id="recBtn" class="icon-btn" title="Grabar / detener (R)"><span class="material-symbols-outlined">radio_button_checked</span></button>
+    <button id="recBtn" class="icon-btn hidden" title="Grabar / detener (R)"><span class="material-symbols-outlined">radio_button_checked</span></button>
     <div class="sep"></div>
     <button id="galleryBtn" class="icon-btn" title="Galería de preajustes (G)"><span class="material-symbols-outlined">grid_view</span></button>
     <button id="colorBtn" class="icon-btn" title="Color y luz (L)"><span class="material-symbols-outlined">light_mode</span></button>
@@ -145,25 +144,24 @@
       <p class="hint" style="margin-top:12px">El respaldo incluye las imágenes. Sirve para pasar tus preajustes a otra PC.</p>
     </section>
     <section data-tab="record">
-      <h3>Clips</h3>
-      <p class="hint" data-i18n-html>Los clips los guarda <b>OpenClips</b>, otra app gratuita: graba en segundo plano, separa el audio y guarda cada juego en su carpeta con el nombre del preajuste.</p>
+      <h3>Grabaciones y clips</h3>
+      <p id="recordWith" class="hint"></p>
       <p id="openClipsStatus" class="hint"></p>
       <div class="button-row">
         <button id="openClipsOpen" class="text-btn hidden"><span class="material-symbols-outlined">open_in_new</span> Abrir OpenClips</button>
         <button id="openClipsGet" class="text-btn hidden"><span class="material-symbols-outlined">download</span> Descargar OpenClips</button>
       </div>
-    </section>
-    <section data-tab="record">
-      <h3>Grabación</h3>
-      <p id="recordWith" class="hint"></p>
-      <label>Calidad de video
+      <label id="qualityRow" class="hidden">Calidad de video
         <select id="quality">
           <option value="0.6">Media (archivos ligeros)</option>
           <option value="1">Alta</option>
           <option value="1.8">Máxima</option>
         </select>
       </label>
-      <p id="encInfo" class="hint"></p>
+    </section>
+    <section data-tab="record">
+      <h3>Capturas de pantalla</h3>
+      <p id="filesHint" class="hint"></p>
       <button id="openRoot" class="text-btn"><span class="material-symbols-outlined">folder_open</span> Abrir carpeta de archivos</button>
       <p id="rootPath" class="hint path"></p>
     </section>

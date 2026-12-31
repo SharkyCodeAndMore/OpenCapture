@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('api', {
   presetImagesRemove: (files) => ipcRenderer.invoke('preset-images:remove', files),
   openClipsStatus: () => ipcRenderer.invoke('openclips:status'),
   openClipsOpen: () => ipcRenderer.invoke('openclips:open'),
+  openClipsWake: () => ipcRenderer.invoke('openclips:wake'),
   openClipsSave: () => ipcRenderer.invoke('openclips:save'),
   openClipsRecord: () => ipcRenderer.invoke('openclips:record'),
   openClipsStop: (cancel) => ipcRenderer.invoke('openclips:stop', cancel),
