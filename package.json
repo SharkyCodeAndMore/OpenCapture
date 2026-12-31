@@ -1,7 +1,7 @@
 {
   "name": "opencapture",
   "productName": "OpenCapture",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Console viewer for USB video capture cards",
   "author": "Sharky",
   "license": "MIT",

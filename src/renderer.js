@@ -640,7 +640,7 @@ async function beginRecording() {
 
 // OpenClips makes the recordings and the clips: without it, the way to get it.
 // In the version of the Store it only says "coming soon": the rules don't allow giving out an app that isn't there.
-const getOpenClips = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips/releases/latest');
+const getOpenClips = () => window.api.openLink('https://github.com/SharkyCodeAndMore/OpenClips/releases');
 function offerOpenClips() {
   showBanner({
     icon: 'movie',

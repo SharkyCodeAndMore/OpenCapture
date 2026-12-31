@@ -49,7 +49,7 @@ Watch and hear your game console on your PC with a USB capture card.
 **What's new in this version** (1.3.0)
 
 - The pictures of your presets are now normal files, in Videos\OpenCapture\Preajustes, with the name of each preset. Open the folder from Settings.
-- The gallery starts with the last preset you used. You can also sort it by name or in your own order, by dragging.
+- The gallery starts with the last preset you used. You can also sort it by name or in your own order, by dragging, and move through it with the mouse wheel.
 - Settings are now a tidy window with sections, and color and light have their own button, so you can adjust them while you watch the game.
 - OpenCapture no longer records or takes screenshots by itself. That is now done by OpenClips, another app by the same developer, coming soon to the Store. If you already have it, press R to record with it.
 - Preset pictures are sharper: up to 512 x 512.
@@ -88,7 +88,7 @@ Mira y escucha tu consola en la PC con una capturadora USB.
 **What's new in this version** (1.3.0)
 
 - Las imágenes de tus preajustes ahora son archivos normales, en Videos\OpenCapture\Preajustes, con el nombre de cada preajuste. Abre la carpeta desde Ajustes.
-- La galería empieza con el último preajuste que usaste. También la puedes ordenar por nombre o a tu gusto, arrastrando.
+- La galería empieza con el último preajuste que usaste. También la puedes ordenar por nombre o a tu gusto, arrastrando, y recorrerla con la rueda del ratón.
 - Los Ajustes ahora son una ventana ordenada por secciones, y el color y la luz tienen su propio botón, para ajustarlos mientras ves el juego.
 - OpenCapture ya no graba ni toma capturas por su cuenta. De eso se encarga OpenClips, otra app del mismo desarrollador, próximamente en la Store. Si ya la tienes, presiona R para grabar con ella.
 - Las imágenes de los preajustes se ven más nítidas: hasta 512 x 512.
@@ -127,7 +127,7 @@ Regardez et écoutez votre console sur votre PC avec une carte d'acquisition USB
 **What's new in this version** (1.3.0)
 
 - Les images de vos préréglages sont maintenant des fichiers normaux, dans Vidéos\OpenCapture\Preajustes, au nom de chaque préréglage. Ouvrez le dossier depuis les Paramètres.
-- La galerie commence par le dernier préréglage utilisé. Vous pouvez aussi la trier par nom ou dans votre ordre, en les faisant glisser.
+- La galerie commence par le dernier préréglage utilisé. Vous pouvez aussi la trier par nom ou dans votre ordre, en les faisant glisser, et la parcourir avec la molette.
 - Les Paramètres sont maintenant une fenêtre rangée par sections, et la couleur et la lumière ont leur propre bouton, pour les régler en regardant le jeu.
 - OpenCapture n'enregistre plus et ne prend plus de captures elle-même. C'est maintenant le rôle d'OpenClips, une autre application du même développeur, bientôt dans le Store. Si vous l'avez déjà, appuyez sur R pour enregistrer avec elle.
 - Les images des préréglages sont plus nettes : jusqu'à 512 x 512.
