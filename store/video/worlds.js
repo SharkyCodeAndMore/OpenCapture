@@ -192,17 +192,18 @@ function neon() {
   const palms = copies(bake(group(tube(0.14, 0.26, 6.3, 6, '#5a2f6a', 0, 3.15, 0), ...leaf)), 36); scene.add(palms);
   const car = (paint, trim) => { const g = group(soft(2.1, 0.42, 4.2, 0.16, mat(paint, { roughness: 0.25, metalness: 0.3 }), 0, 0.55, 0), soft(1.9, 0.3, 1.7, 0.12, mat(paint, { roughness: 0.25, metalness: 0.3 }), 0, 0.82, -0.9), soft(1.7, 0.46, 1.2, 0.14, '#191430', 0, 0.95, 0.2), box(2.0, 0.09, 0.1, glow(trim, 4), 0, 0.68, 2.12), box(2.2, 0.08, 0.5, paint, 0, 1.36, 1.85), box(0.1, 0.5, 0.3, '#191430', -0.8, 1.1, 1.85), box(0.1, 0.5, 0.3, '#191430', 0.8, 1.1, 1.85), box(2.1, 0.06, 3.9, glow(trim, 1.6), 0, 0.27, 0)); g.wheels = []; for (const x of [-1, 1]) for (const z of [-1.35, 1.35]) { const w = group(tube(0.42, 0.42, 0.36, 14, '#120e22', 0, 0, 0, 0, 0, PI / 2), tube(0.22, 0.22, 0.4, 6, glow(trim, 1.4), 0, 0, 0, 0, 0, PI / 2)); w.position.set(x, 0.42, z); g.add(w); g.wheels.push(w); } return g; };
   const mine = car('#ff5a36', '#ff3b6b'), pilot = fox(); pilot.scale.setScalar(0.72); pilot.position.set(0, 0.62, 0.25); pilot.rotation.y = PI; mine.add(pilot);
-  const rivals = [['#2bd4c0', '#35e6ff', -4.4, 0], ['#8f6bff', '#c9a8ff', 4.6, 26]].map(([a, b, x, z]) => { const c = car(a, b); c.x = x; c.z0 = z; scene.add(c); return c; });
+  const rivals = [['#2bd4c0', '#35e6ff', -6.3, 24.7], ['#8f6bff', '#c9a8ff', 6.3, 55.7]].map(([a, b, x, z]) => { const c = car(a, b); c.x = x; c.z0 = z; scene.add(c); return c; });
   const streaks = copies(new THREE.BoxGeometry(0.05, 0.05, 7), 70, glow('#bff4ff', 1.6), false), spray = sparks(scene, 260); scene.add(mine, streaks);
   const lamp = new THREE.PointLight('#ff5aa0', 14, 12); scene.add(lamp);
   return { scene, cam, bloom: 0.5, at(t, { shot = 'chase', from = 0, k = 0, drop = 0 } = {}) {
-    const s = from + t, run = s * SPEED, x = sin(s * 1.5) * 3.4, turn = cos(s * 1.5);
+    const s = from + t, run = s * SPEED, x = sin(s * 1.5) * 2.3, turn = cos(s * 1.5) * 0.8;
     mine.position.set(x, sin(s * 31) * 0.015, 0); mine.rotation.set(0, -turn * 0.13, turn * 0.05); pilot.pose(s, 'sit'); mine.wheels.forEach((w) => { w.rotation.x = -run; });
     for (let i = 0; i < 120; i++) place(dashes, i, i % 2 ? 2.8 : -2.8, 0.02, 30 - ((Math.floor(i / 2) * 12 - run) % 720 + 720) % 720 * 1);
     hill.position.z = run % LONG;
     arches.forEach((a, i) => { a.position.z = 24 - (((i * 60 - run) % 240) + 240) % 240; });
     for (let i = 0; i < 36; i++) { const side = i % 2 ? 1 : -1; place(palms, i, side * (12 + (i % 3)), 0, 24 - (((Math.floor(i / 2) * 18 - run) % 324) + 324) % 324, 1 + (i % 4) * 0.1, 0, i * 1.7); }
-    rivals.forEach((c, i) => { const z = -34 + ((s * 13 + c.z0) % 60); c.position.set(c.x + sin(s * 1.1 + i * 2) * 0.8, 0, z); c.rotation.y = -cos(s * 1.1 + i * 2) * 0.05; c.wheels.forEach((w) => { w.rotation.x = -run; }); });
+    rivals.forEach((c, i) => { const z = -84 + ((s * 13 + c.z0) % 110); c.position.set(c.x + sin(s * 1.1 + i * 2) * 0.3, 0, z); c.rotation.y = -cos(s * 1.1 + i * 2) * 0.02; // they keep to their own lanes, so nobody touches
+      c.wheels.forEach((w) => { w.rotation.x = -run; }); });
     for (let i = 0; i < 70; i++) { const a = i * 2.4, d = 9 + (i % 5) * 2.4; place(streaks, i, cos(a) * d, 1 + Math.abs(sin(a)) * d * 0.8, 14 - (((i * 23 - run * 1.6) % 190) + 190) % 190); }
     const ev = []; for (let i = -8; i <= 0; i++) { const q = Math.floor(s * 16) / 16 + i / 16; ev.push([q, V(x + (i % 2 ? -0.9 : 0.9), 0.35, 2.2 + (s - q) * 14), i % 3 ? '#ffb03a' : '#ff5a9a', 3, 2.2, 0.1]); } spray(s, ev, 0.45, 5);
     lamp.position.set(x, 1, 4); shine(V(x, 0, -2));
@@ -292,7 +293,12 @@ function desk() {
   const mon = group(soft(3.36, 1.98, 0.12, 0.07, '#15161f', 0, 0, -0.03), soft(0.5, 1, 0.12, 0.04, '#2a2d3c', 0, -1.05, -0.2), soft(1.5, 0.07, 0.8, 0.03, '#2a2d3c', 0, -1.44, -0.1)), large = glass(3.2, 1.8, 0.045); mon.add(large); mon.position.set(1.75, 1.5, -0.75); mon.rotation.y = -0.16; scene.add(mon);
   // Cables, with a light that runs along them
   const cable = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map((p) => V(...p))); scene.add(put(new THREE.TubeGeometry(c, 60, 0.032, 8), mat('#12131c', { flatShading: false }))); return c; };
-  const c1 = cable([[-1.7, 0.1, 0.15], [-1.45, 0.05, 0.0], [-1.25, 0.05, 0.45], [-1.05, 0.11, 0.66]]), c2 = cable([[-0.45, 0.11, 0.58], [-0.1, 0.05, 0.5], [0.35, 0.05, 0.1], [0.85, 0.05, -0.75], [1.6, 0.4, -1.05]]), pulses = copies(new THREE.SphereGeometry(0.045, 12, 8), 40, glow('#7ff5e0', 3), false); scene.add(pulses);
+  const c1 = cable([[-1.7, 0.1, 0.15], [-1.45, 0.05, 0.0], [-1.25, 0.05, 0.45], [-1.05, 0.11, 0.66]]), c2 = cable([[-0.45, 0.11, 0.58], [-0.15, 0.05, 0.5], [0.0, 0.04, 0.15], [-0.25, 0.06, -0.15], [-0.42, 0.2, -0.36]]), c3 = cable([[-0.3, 0.3, -1.5], [0.0, 0.06, -1.25], [0.8, 0.05, -1.2], [1.6, 0.4, -1.05]]), pulses = copies(new THREE.SphereGeometry(0.045, 12, 8), 40, glow('#7ff5e0', 3), false); scene.add(pulses);
+  // The PC: its fans light up when the signal gets there
+  const pc = group(soft(1.02, 1.96, 1.5, 0.07, '#23263a', 0, 1.0, 0), soft(0.88, 1.82, 0.04, 0.05, '#12131d', 0, 1.0, 0.76), box(0.1, 0.045, 0.03, '#7ff5e0', 0.28, 0.2, 0.785), box(0.1, 0.045, 0.03, '#4a4f6b', 0.12, 0.2, 0.785)), fans = [];
+  const led3 = ['#ff5a9a', '#8f6bff', '#35e6ff'].map((c) => new THREE.MeshStandardMaterial({ color: '#2b2f48', emissive: c, emissiveIntensity: 0.1, roughness: 0.4 }));
+  [1.56, 1.05, 0.54].forEach((y, i) => { const f = new THREE.Group(); f.add(put(new THREE.TorusGeometry(0.215, 0.022, 10, 40), led3[i])); const blades = new THREE.Group(); for (let k = 0; k < 7; k++) { const b = box(0.075, 0.15, 0.012, '#5a5f80', 0, 0.115, 0, 0, 0.5); blades.add(group(b)); blades.children[k].rotation.z = (k / 7) * PI * 2; } f.add(blades, tube(0.05, 0.05, 0.03, 16, '#2f3350', 0, 0, 0.01, PI / 2)); f.position.set(0, y, 0.79); f.blades = blades; pc.add(f); fans.push(f); });
+  const power = put(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 16), led3[2], -0.28, 0.2, 0.785, PI / 2); pc.add(power); pc.position.set(-0.68, 0, -1.15); pc.rotation.y = 0.08; const pcL = new THREE.PointLight('#a77dff', 0, 5); pcL.position.set(-0.6, 1.1, 0.1); scene.add(pc, pcL);
   // Things on the desk
   const keys = new THREE.Group(); keys.add(soft(1.9, 0.09, 0.66, 0.04, '#2a2d44', 0, 0.045, 0)); for (let y = 0; y < 4; y++) for (let x = 0; x < 13; x++) keys.add(soft(0.115, 0.06, 0.115, 0.02, x === 0 && !y ? '#ff7a4a' : (x * 7 + y * 3) % 11 === 0 ? '#35c7b8' : '#e9e4f5', -0.84 + x * 0.14, 0.11, -0.22 + y * 0.145)); keys.position.set(1.35, 0.02, 0.95); keys.rotation.y = -0.1;
   const pot = group(tube(0.24, 0.18, 0.38, 8, '#ff7a4a', 0, 0.19, 0)); for (let i = 0; i < 11; i++) { const a = i * 2.4; pot.add(put(new THREE.ConeGeometry(0.075, 0.75 + (i % 3) * 0.16, 4), i % 2 ? '#3f9c78' : '#56b98a', sin(a) * 0.14, 0.68, cos(a) * 0.14, cos(a) * 0.42, 0, -sin(a) * 0.42)); } pot.position.set(-3.75, 0, -0.75);
@@ -303,11 +309,12 @@ function desk() {
   for (const [x, y, w, h, c] of [[-1.7, 3.0, 1.0, 1.3, '#ff7a4a'], [-0.4, 3.25, 0.8, 0.8, '#35c7b8'], [4.3, 2.9, 1, 1.4, '#ffd257']]) scene.add(box(w + 0.12, h + 0.12, 0.06, '#f5ecff', x, y, -3), box(w, h, 0.07, c, x, y, -2.99), cone(w * 0.28, h * 0.45, 3, '#2c2050', x, y - 0.05, -2.93));
   const beads = new THREE.CatmullRomCurve3([V(-6, 3.9, -2.9), V(-3, 3.45, -2.85), V(0, 4.0, -2.9), V(3, 3.5, -2.85), V(6, 4, -2.9)]); for (let i = 0; i < 26; i++) { const q = beads.getPoint(i / 25); scene.add(ball(0.06, glow(['#ffd257', '#ff7ab0', '#7ff5e0'][i % 3], 2.6), q.x, q.y, q.z)); }
   const eye = V(0, 0, 0), aim = V(0, 0, 0);
-  const KEYS = [[0, [-2.2, 0.82, 1.55], [-2.33, 0.66, 0.3]], [1.6, [-2.75, 1.05, 2.5], [-2.0, 0.6, 0.3]], [2.6, [-1.2, 0.75, 2.4], [-0.95, 0.32, 0.4]], [3.7, [-0.3, 1.5, 4.7], [0.45, 1.05, -0.2]], [4.7, [0.25, 1.8, 5.2], [1.3, 1.35, -0.6]]];
+  const KEYS = [[0, [-2.2, 0.82, 1.55], [-2.33, 0.66, 0.3]], [1.6, [-2.75, 1.05, 2.5], [-2.0, 0.6, 0.3]], [2.55, [-0.75, 0.95, 2.9], [-0.7, 0.55, 0.1]], [3.35, [-0.35, 1.35, 4.1], [-0.25, 0.95, -0.5]], [4.7, [0.25, 1.8, 5.4], [1.05, 1.32, -0.6]]];
   return { scene, cam, bloom: 0.3, screens, DIVE: 5, at(t, canvas, on) {
     [small, large].forEach((m, i) => { const tex = m.material.map; if (tex.image !== canvas) { tex.dispose(); tex.image = canvas; } tex.needsUpdate = true; m.material.color.setScalar(i ? on : 1.05); });
     const led01 = smooth((t - 2.5) / 0.3); led.material.emissiveIntensity = 0.2 + led01 * (3 + sin(t * 12)); led.material.emissive.set(led01 > 0.5 ? '#ff5a5f' : '#e5484d'); glowL.intensity = on * 26;
-    for (let i = 0; i < 40; i++) { const first = i < 14, c = first ? c1 : c2, h = first ? (t - 1.75) / 0.75 - i * 0.05 : (t - 2.7) / 1.1 - (i - 14) * 0.02, q = c.getPoint(clamp(h)); place(pulses, i, q.x, q.y + 0.01, q.z, h > 0 && h < 1 ? 1 - ((first ? i : (i - 14) / 2) / 14) * 0.75 : 0); }
+    for (let i = 0; i < 40; i++) { const n = i < 13 ? 0 : i < 26 ? 1 : 2, j = [i, i - 13, i - 26][n], h = [(t - 1.7) / 0.7, (t - 2.45) / 0.6, (t - 3.25) / 0.5][n] - j * 0.045, q = [c1, c2, c3][n].getPoint(clamp(h)); place(pulses, i, q.x, q.y + 0.01, q.z, h > 0 && h < 1 ? 1 - (j / 14) * 0.75 : 0); }
+    const up = smooth((t - 3.0) / 0.3); led3.forEach((m, i) => { m.emissiveIntensity = 0.03 + smooth((t - 3.0 - (2 - i) * 0.08) / 0.22) * (2.6 + sin(t * 4 + i) * 0.4); }); fans.forEach((f, i) => { const a = Math.max(0, t - 3); f.blades.rotation.z = -(a < 1 ? a * a * 7 : a * 14 - 7) - i; }); pcL.intensity = up * 9;
     toy.pose(t, 'sit'); shine(V(0, 0, 0));
     let n = KEYS.findLastIndex(([s]) => t >= s); const a = KEYS[n], b = KEYS[Math.min(n + 1, KEYS.length - 1)], pre = KEYS[Math.max(0, n - 1)], nx = KEYS[Math.min(n + 2, KEYS.length - 1)], k = b === a ? 0 : (t - a[0]) / (b[0] - a[0]);
     const cr = (i) => new THREE.CatmullRomCurve3([pre, a, b, nx].map((q) => V(...q[i])).filter((q, j, l) => !j || q.distanceTo(l[j - 1]) > 1e-4)); const spline = (i, o) => { if (b === a) return o.set(...a[i]); const c = cr(i), m = c.points.length, st = pre === a ? 0 : 1; c.getPoint((st + smooth(k) * 0.35 + k * 0.65) / (m - 1), o); };

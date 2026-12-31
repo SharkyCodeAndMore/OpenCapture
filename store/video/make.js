@@ -3,7 +3,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const out = path.join(__dirname, 'out'), LENGTH = 36, FPS = 60, PARTS = 3;
+const out = path.join(__dirname, 'out'), LENGTH = 40, FPS = 60, PARTS = 3;
 const run = (cmd, args) => new Promise((ok, no) => { const p = spawn(cmd, args, { cwd: path.join(__dirname, '../..'), stdio: ['ignore', 'inherit', 'inherit'] }); p.on('exit', (code) => (code ? no(new Error(`${path.basename(cmd)} ended with ${code}`)) : ok())); });
 const electron = (...args) => run(require('electron'), [path.join(__dirname, 'render.js'), ...args]);
 (async () => {

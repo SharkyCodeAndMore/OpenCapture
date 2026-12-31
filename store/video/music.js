@@ -1,6 +1,6 @@
 // The music and the sounds of the trailer, made with code: nothing is taken from anywhere.
 // 120 beats a minute, and the cuts of trailer.js fall on the beats. window.render() gives a WAV in base64.
-const LONG = 36, RATE = 48000, BEAT = 0.5;
+const LONG = 40, RATE = 48000, BEAT = 0.5;
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const CHORDS = [[58, 62, 65, 69], [60, 64, 67, 71], [57, 60, 64, 69], [53, 57, 60, 65]]; // B flat, C, A minor, F
 const ROOTS = [34, 36, 33, 29];
@@ -48,7 +48,7 @@ async function make() {
   const swish = (t, len, v = 0.16) => { const g = G(0, fx), f = filter('bandpass', 2600, 0.7, g); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.08); g.gain.linearRampToValueAtTime(0.0001, t + len); hiss(t, len, f, 0.9); };
 
   // ----- The song -----
-  const chord = (t) => (Math.floor(t / 2) + 1) % 4, arp = [0, 2, 1, 3, 2, 1, 3, 2];
+  const chord = (t) => (Math.floor((t >= 34 ? t - 4 : t) / 2) + 1) % 4, arp = [0, 2, 1, 3, 2, 1, 3, 2];
   music.frequency.setValueAtTime(700, 0); music.frequency.exponentialRampToValueAtTime(2200, 3.7); music.frequency.exponentialRampToValueAtTime(9000, 5.8); music.frequency.setValueAtTime(18000, 6);
   music.frequency.setValueAtTime(18000, 17.95); music.frequency.setValueAtTime(420, 18); music.frequency.setValueAtTime(420, 18.9); music.frequency.exponentialRampToValueAtTime(16000, 20.2); // it opens as the colors come back
   for (let t = 0; t < 6; t += 2) pad(t, CHORDS[chord(t)].map((n) => n), 2, 0.075, 2400);
@@ -65,20 +65,20 @@ async function make() {
   // Color: it is heard dull, and it opens little by little
   for (let t = 18; t < 22; t += 2) pad(t, CHORDS[chord(t)], 2, 0.075, 6000); plucks(18, 22, 0.1); for (const t of [18, 19]) kick(t, 0.5); groove(20, 21.5, { full: false }); riser(20.4, 1.6, 0.2); for (let i = 0; i < 8; i++) clap(21.5 + i * 0.0625, 0.1 + i * 0.04);
   // Last part
-  crash(22); groove(22, 30); stabs(22, 30); for (let t = 22; t < 30; t += 2) pad(t, CHORDS[chord(t)], 2, 0.032, 5200); tune(22, 30); plucks(22, 30, 0.04);
+  crash(22); groove(22, 34); stabs(22, 34); for (let t = 22; t < 34; t += 2) pad(t, CHORDS[chord(t)], 2, 0.032, 5200); tune(22, 34); plucks(22, 34, 0.04); crash(29, 0.2);
   // The end
-  crash(30, 0.45); groove(30, 34, { hats: true }); for (const [t, q] of [[30, 0], [32, 1]]) { pad(t, CHORDS[q], 2, 0.05, 6000); stab(t, CHORDS[q], 0.12); stab(t + 0.75, CHORDS[q]); stab(t + 1.5, CHORDS[q]); }
-  for (const [t, n, l] of [[30, 77, 0.5], [30.5, 76, 0.25], [30.75, 77, 0.25], [31, 81, 0.75], [32, 79, 0.5], [32.5, 76, 0.25], [32.75, 79, 0.25], [33, 84, 0.9]]) lead(t, n, l, 0.12);
-  kick(34, 1); crash(34, 0.4); bass(34, 29, 1.2, 0.5); pad(34, [53, 57, 60, 65, 69], 1.7, 0.06, 7000); stab(34, [53, 57, 60, 65], 0.14); [77, 81, 84, 89].forEach((n, i) => pluck(34 + i * 0.125, n, 0.12, i % 2 ? 0.4 : -0.4));
+  crash(34, 0.45); groove(34, 38, { hats: true }); for (const [t, q] of [[34, 0], [36, 1]]) { pad(t, CHORDS[q], 2, 0.05, 6000); stab(t, CHORDS[q], 0.12); stab(t + 0.75, CHORDS[q]); stab(t + 1.5, CHORDS[q]); }
+  for (const [t, n, l] of [[30, 77, 0.5], [30.5, 76, 0.25], [30.75, 77, 0.25], [31, 81, 0.75], [32, 79, 0.5], [32.5, 76, 0.25], [32.75, 79, 0.25], [33, 84, 0.9]]) lead(t + 4, n, l, 0.12);
+  kick(38, 1); crash(38, 0.4); bass(38, 29, 1.2, 0.5); pad(38, [53, 57, 60, 65, 69], 1.7, 0.06, 7000); stab(38, [53, 57, 60, 65], 0.14); [77, 81, 84, 89].forEach((n, i) => pluck(38 + i * 0.125, n, 0.12, i % 2 ? 0.4 : -0.4));
 
   // ----- The sounds, at the seconds of trailer.js -----
-  blip(0.52, 65); blip(0.6, 69); swish(1.75, 0.7, 0.1); for (let i = 0; i < 8; i++) chime(1.8 + i * 0.24, 77 + [0, 3, 5, 7, 10, 12, 15, 17][i], 0.035); power(3.75); blip(4.02, 69); blip(4.09, 72); blip(4.16, 77); whoosh(5.1, 0.6, 0.95);
+  blip(0.52, 65); blip(0.6, 69); swish(1.75, 0.7, 0.1); for (let i = 0; i < 8; i++) chime(1.8 + i * 0.24, 77 + [0, 3, 5, 7, 10, 12, 15, 17][i], 0.035); for (const [i, n] of [65, 69, 72].entries()) blip(3.0 + i * 0.08, n, 0.16); swish(3.0, 0.8, 0.07); power(3.75); blip(4.02, 69); blip(4.09, 72); blip(4.16, 77); whoosh(5.1, 0.6, 0.95);
   boom(6, 0.7); for (const t of [7, 9, 11]) whoosh(t - 0.16, 0.32); for (const t of [8, 10, 12]) whoosh(t - 0.2, 0.5, 0.42); for (const [t, n] of [[6.25, 84], [6.39, 86], [6.53, 89], [7.2, 84], [7.34, 86], [7.47, 89], [7.6, 91]]) chime(t, n, 0.09);
   engine(8, 2, 0.1); for (let i = 0; i < 6; i++) click(8.5 + i * 0.13, 0.1); swish(10, 1.05, 0.15); whoosh(11.0, 0.35, 0.8);
   for (let i = 0; i < 5; i++) blip(12.08 + i * 0.055, 69 + i * 3, 0.14); for (const [t, n] of [[13.5, 74], [14.5, 77], [15.5, 81]]) { click(t, 0.34); blip(t, n, 0.2); } click(16.5, 0.45); chime(16.5, 89, 0.12); whoosh(16.5, 0.6, 0.5);
   for (let i = 0; i < 8; i++) zap(16.5 + i * 0.12, 0.07); boom(17.5, 1); whoosh(18.0, 0.3, 0.3); for (let i = 0; i < 10; i++) click(18.95 + i * 0.115, 0.09); whoosh(20.5, 0.34, 0.55); whoosh(21.15, 0.34, 0.6);
-  whoosh(22.05, 0.4, 0.34); thud(22.38, 0.75); whoosh(22.55, 0.4, 0.34); thud(22.88, 0.75); whoosh(24.85, 0.4); for (let i = 0; i < 5; i++) { if (i) whoosh(25 + i - 0.03, 0.34, 0.3); chime(25 + i + 0.02, [81, 84, 86, 88, 93][i], 0.13); }
-  whoosh(29.8, 0.5, 0.4); thud(30.3, 0.8); chime(30.32, 93, 0.14); blip(31.05, 72, 0.22); chime(34, 96, 0.12);
+  whoosh(22.05, 0.4, 0.34); thud(22.38, 0.75); whoosh(22.55, 0.4, 0.34); thud(22.88, 0.75); whoosh(24.85, 0.4); whoosh(25.02, 0.4, 0.4); for (const [t, n] of [[25.25, 72], [25.35, 74], [25.45, 76]]) blip(t, n, 0.12); blip(26, 77, 0.24); chime(26.02, 89, 0.14); blip(26.77, 81, 0.24); blip(26.87, 86, 0.2); whoosh(27.4, 0.3, 0.25); chime(27.52, 93, 0.13); whoosh(28.85, 0.4); for (let i = 0; i < 5; i++) { if (i) whoosh(29 + i - 0.03, 0.34, 0.3); chime(29 + i + 0.02, [81, 84, 86, 88, 93][i], 0.13); }
+  whoosh(33.8, 0.5, 0.4); thud(34.3, 0.8); chime(34.32, 93, 0.14); blip(35.05, 72, 0.22); chime(38, 96, 0.12);
 
   for (const t of beats) { pump.gain.setValueAtTime(0.32, t); pump.gain.linearRampToValueAtTime(1, t + 0.26); }
   return ac.startRendering();

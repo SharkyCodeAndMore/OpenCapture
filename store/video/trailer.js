@@ -3,11 +3,11 @@
 // and the colors change with the app's own color engine (src/color.js).
 import { studio, clamp, mix, smooth, pop, random, W, H, THREE } from './worlds.js';
 
-export const LENGTH = 36;
+export const LENGTH = 40;
 const TEXT = {
-  es: { a1: 'Tu *consola*', a2: 'en tu *PC*', b: ['*Mira*', '*Escucha*', '*Juega*'], c: 'Un *preajuste* para cada juego', d: '*Color* y luz a tu gusto', e: 'Dos *consolas* a la vez', es: 'Cada una con su capturadora', f: 'Elige tu *tema*', g: 'Gratis y de código abierto', n: 'Necesitas una capturadora de video USB', before: 'Antes', after: 'Después', games: ['Bosque Violeta', 'Neón 88', 'Pico Nevado', 'Órbita'] },
-  en: { a1: 'Your *console*', a2: 'on your *PC*', b: ['*Watch*', '*Listen*', '*Play*'], c: 'A *preset* for each game', d: '*Color* and light, your way', e: 'Two *consoles* at once', es: 'Each with its own capture card', f: 'Pick your *theme*', g: 'Free and open source', n: 'Requires a USB video capture card', before: 'Before', after: 'After', games: ['Violet Woods', 'Neon 88', 'Snowy Peak', 'Orbit'] },
-  fr: { a1: 'Votre *console*', a2: 'sur votre *PC*', b: ['*Regardez*', '*Écoutez*', '*Jouez*'], c: 'Un *préréglage* par jeu', d: '*Couleur* et lumière à votre goût', e: 'Deux *consoles* à la fois', es: 'Chacune avec sa carte d’acquisition', f: 'Choisissez votre *thème*', g: 'Gratuit et open source', n: 'Nécessite une carte d’acquisition vidéo USB', before: 'Avant', after: 'Après', games: ['Bois Violet', 'Néon 88', 'Pic Enneigé', 'Orbite'] },
+  es: { a1: 'Tu *consola*', a2: 'en tu *PC*', b: ['*Mira*', '*Escucha*', '*Juega*'], c: 'Un *preajuste* para cada juego', d: '*Color* y luz a tu gusto', e: 'Dos *consolas* a la vez', es: 'Cada una con su capturadora', h: 'Tus *amigos* ven qué juegas', hs: 'En tu estado, con el nombre del preajuste', who: ['Amigos', 'En línea', 'Jugando OpenCapture', '¡Quiero jugar!', 'Zorro'], f: 'Elige tu *tema*', g: 'Gratis y de código abierto', n: 'Necesitas una capturadora de video USB', before: 'Antes', after: 'Después', games: ['Bosque Violeta', 'Neón 88', 'Pico Nevado', 'Órbita'] },
+  en: { a1: 'Your *console*', a2: 'on your *PC*', b: ['*Watch*', '*Listen*', '*Play*'], c: 'A *preset* for each game', d: '*Color* and light, your way', e: 'Two *consoles* at once', es: 'Each with its own capture card', h: 'Your *friends* see what you play', hs: 'In your status, with the name of the preset', who: ['Friends', 'Online', 'Playing OpenCapture', 'I want to play!', 'Foxy'], f: 'Pick your *theme*', g: 'Free and open source', n: 'Requires a USB video capture card', before: 'Before', after: 'After', games: ['Violet Woods', 'Neon 88', 'Snowy Peak', 'Orbit'] },
+  fr: { a1: 'Votre *console*', a2: 'sur votre *PC*', b: ['*Regardez*', '*Écoutez*', '*Jouez*'], c: 'Un *préréglage* par jeu', d: '*Couleur* et lumière à votre goût', e: 'Deux *consoles* à la fois', es: 'Chacune avec sa carte d’acquisition', h: 'Vos *amis* voient votre jeu', hs: 'Dans votre statut, avec le nom du préréglage', who: ['Amis', 'En ligne', 'Joue à OpenCapture', 'Je veux jouer !', 'Renard'], f: 'Choisissez votre *thème*', g: 'Gratuit et open source', n: 'Nécessite une carte d’acquisition vidéo USB', before: 'Avant', after: 'Après', games: ['Bois Violet', 'Néon 88', 'Pic Enneigé', 'Orbite'] },
 };
 export const THEMES = [['nogal', { es: 'Nogal', en: 'Walnut', fr: 'Noyer' }], ['papel', { es: 'Papel', en: 'Paper', fr: 'Papier' }], ['arcade', { es: 'Arcade', en: 'Arcade', fr: 'Arcade' }], ['cenote', { es: 'Cenote', en: 'Cenote', fr: 'Cénote' }], ['cartucho', { es: 'Cartucho', en: 'Cartridge', fr: 'Cartouche' }]];
 const HOT = '#ffc53d', INK = '#170f2c', RED = '#ff4d52';
@@ -78,6 +78,25 @@ function windowOn(win, name, content) { // `content` draws the 1920 x 1080 insid
   g.lineWidth = 2; g.strokeStyle = '#d8d8d8'; g.beginPath(); g.moveTo(1772, 25); g.lineTo(1788, 25); g.rect(1822, 17, 15, 15); g.moveTo(1872, 17); g.lineTo(1888, 33); g.moveTo(1888, 17); g.lineTo(1872, 33); g.stroke();
   g.translate(0, 50); content(g); g.restore(); win.face.tex.needsUpdate = true;
 }
+// A list of friends of our own: it is no particular app.
+const PETS = [['Zorro', '#f28a30', '#fff0d8'], ['Luna', '#8d93b8', '#eceffa'], ['Coco', '#b9774a', '#f6dcc0'], ['Menta', '#46b98a', '#d8f7e6']];
+function pet(g, i, x, y, r) {
+  const [, fur, face] = PETS[i], q = r / 60, dark = '#33202e'; g.save(); g.translate(x, y); g.fillStyle = ['#4b2f73', '#2b3a6b', '#5a3a4a', '#1d5a52'][i]; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.clip(); g.scale(q, q); const b = (px, py, w, h, c, k) => { g.fillStyle = c; g.beginPath(); g.roundRect(px, py, w, h, k); g.fill(); }, tri = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([a, d], n) => (n ? g.lineTo(a, d) : g.moveTo(a, d))); g.fill(); };
+  if (i < 2) for (const s of [-1, 1]) { tri(fur, [s * 36, -10], [s * 32, -50], [s * 6, -22]); tri(dark, [s * 30, -18], [s * 29, -40], [s * 14, -22]); } else if (i === 2) for (const s of [-1, 1]) { g.fillStyle = fur; g.beginPath(); g.arc(s * 28, -26, 13, 0, 7); g.fill(); } else for (const s of [-1, 1]) { g.fillStyle = fur; g.beginPath(); g.arc(s * 20, -24, 15, 0, 7); g.fill(); }
+  b(-38, -26, 76, 62, fur, 18); b(-20, 6, 40, 26, face, 11); b(-6, 6, 12, 9, dark, 4); for (const s of [-1, 1]) b(s * 21 - 5, i === 3 ? -32 : -12, 10, 17, dark, 5); g.restore();
+}
+function friends(win, t) { // t: seconds of its scene
+  const g = win.canvas.getContext('2d'); g.clearRect(0, 0, 1920, 1130); g.save(); g.translate(460, 40); g.shadowColor = 'rgba(8,2,24,.55)'; g.shadowBlur = 60; g.shadowOffsetY = 22; g.fillStyle = '#2a1d45'; g.beginPath(); g.roundRect(0, 0, 1000, 1010, 54); g.fill(); g.shadowColor = 'transparent';
+  const say = (s, x, y, size, color, w = 700) => { g.font = `${w} ${size}px Montserrat`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = color; g.fillText(s, x, y); }; say(T.who[0], 60, 106, 58, '#fff', 900);
+  const on = smooth((t - 1) / 0.3), second = t >= 2.5, hop = (a) => 1 + 0.06 * Math.exp(-a * 7) * Math.cos(a * 20) * (a > 0 ? 1 : 0), tall = mix(150, 330, on);
+  g.save(); g.translate(500, 150 + tall / 2); g.scale(hop(t - 1) * hop(t - 2.5), hop(t - 1) * hop(t - 2.5)); g.translate(-500, -tall / 2); g.fillStyle = '#43306b'; g.beginPath(); g.roundRect(36, 0, 928, tall, 40); g.fill(); if (on > 0) { g.globalAlpha = on; g.lineWidth = 6; g.strokeStyle = HOT; g.stroke(); g.globalAlpha = 1; }
+  pet(g, 0, 124, 76, 58); g.fillStyle = '#4fe08a'; g.beginPath(); g.arc(166, 116, 17, 0, 7); g.fill(); g.lineWidth = 7; g.strokeStyle = '#43306b'; g.stroke(); say(T.who[4], 216, 70, 46, '#fff', 800); g.globalAlpha = 1 - on; say(T.who[1], 216, 118, 34, '#b8a8dc', 600); g.globalAlpha = on; say(T.who[2], 216, 118, 34, HOT);
+  if (on > 0) { g.save(); g.translate(72, 164); g.fillStyle = '#0b0b0b'; g.beginPath(); g.roundRect(0, 0, 132, 132, 30); g.fill(); g.translate(66, 66); g.strokeStyle = '#fff'; g.lineWidth = 10; g.lineCap = g.lineJoin = 'round'; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(a * 17, b * 38); g.lineTo(a * 38, b * 38); g.lineTo(a * 38, b * 17); g.stroke(); } g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 20, 0, 7); g.fill(); g.restore(); const k = second ? pop((t - 2.5) / 0.35) : 1; g.save(); g.beginPath(); g.rect(230, 164, 720, 80); g.clip(); say(T.games[second ? 1 : 0], 240, 164 + 58 + (1 - k) * 70, 52, '#fff', 800); g.restore(); say('0:' + String(12 + Math.floor(t * 2)).padStart(2, '0'), 240, 280, 34, '#b8a8dc', 600); }
+  g.restore();
+  for (let i = 1; i < 4; i++) { const y = 150 + tall + 40 + (i - 1) * 158, k = pop((t - 0.15 - i * 0.1) / 0.4); if (y > 900) continue; g.save(); g.globalAlpha = clamp(k); g.translate((1 - k) * 200, 0); pet(g, i, 124, y + 62, 54); g.fillStyle = '#4fe08a'; g.beginPath(); g.arc(162, y + 98, 15, 0, 7); g.fill(); g.lineWidth = 7; g.strokeStyle = '#2a1d45'; g.stroke(); say(PETS[i][0], 216, y + 56, 42, '#e6dcfa', 700); say(T.who[1], 216, y + 100, 31, '#a596cc', 600); g.restore(); }
+  const b = pop((t - 1.75) / 0.4); if (b > 0) { g.save(); g.font = '800 42px Montserrat'; const w = g.measureText(T.who[3]).width + 72; g.translate(470, 150 + tall + 104); g.scale(b, b); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, -50, w, 92, 34); g.fill(); g.beginPath(); g.moveTo(6, 4); g.lineTo(-30, 26); g.lineTo(40, 34); g.fill(); say(T.who[3], 36, 11, 42, INK, 800); g.restore(); }
+  g.restore(); win.face.tex.needsUpdate = true;
+}
 function stage(list, eye, aim, back) {
   const s = st.get('stage'), g = s.backC.getContext('2d'); g.save(); g.filter = 'blur(9px) saturate(1.15) brightness(.8)'; g.drawImage(back, -16, -9, 512, 288); g.restore(); s.back.tex.needsUpdate = true;
   s.wins.forEach((w, i) => { const p = list[i]; w.visible = !!p; if (p) { w.position.set(...p.at); w.rotation.set(...(p.turn || [0, 0, 0])); w.scale.setScalar(p.size || 1); w.children[0].material.opacity = p.shadow ?? 0.6; } });
@@ -119,6 +138,12 @@ const SCENES = [
     const fall = (q) => { const f = clamp(q / 0.32), l = q - 0.32; return (1 - f * f) * 5 + (l > 0 ? 0.22 * Math.exp(-l * 7) * Math.sin(l * 22) : 0); }, k = t / 3, r = mix(9.6, 8.9, k), a = mix(-0.16, 0.16, smooth(k));
     stage([{ at: [-2.05, 0.35 + fall(t - 0.05), -0.4], turn: [0, 0.27, -0.02], size: 0.66 }, { at: [2.05, 0.22 + fall(t - 0.55), 0.1], turn: [0, -0.27, 0.02], size: 0.66 }], [Math.sin(a) * r, 0.6, Math.cos(a) * r], [0, -0.25, 0], t < 1.5 ? A : A);
     low(0.6); title(T.e, t - 0.7, left, W / 2, 950, 124); line(T.es, t - 1.15, left, W / 2, 1022, 44);
+  }],
+  [4, async (t, left) => {
+    const second = t >= 2.5; second ? game(a2d, 'neon', t - 2.5, { shot: 'chase', from: 1.1, k: (t - 2.5) / 1.5 }, t - 2.5) : game(a2d, 'woods', t, { shot: 'side', from: 9.1, k: t / 2.5 }); const s = st.get('stage'); windowOn(s.wins[0], '', (g) => g.drawImage(A, 0, 0)); friends(s.wins[1], t);
+    const a = pop(t / 0.5), b = pop((t - 0.2) / 0.5), k = t / 4, r = mix(9.3, 8.6, k), y = mix(-0.15, 0.15, smooth(k));
+    stage([{ at: [-1.5 - (1 - a) * 7, 0.42, -0.5], turn: [0, 0.2, (1 - a) * 0.2], size: 0.84 }, { at: [2.35 + (1 - b) * 7, 0.36, 0.5], turn: [0, -0.16, (1 - b) * -0.2], size: 0.86, shadow: 0 }], [Math.sin(y) * r, 0.5, Math.cos(y) * r], [0, -0.3, 0], A);
+    low(0.65); title(T.h, t - 0.4, left, W / 2, 972, 118); line(T.hs, t - 1.4, left, W / 2, 1040, 44);
   }],
   [5, async (t, left) => {
     const n = clamp(Math.floor(t), 0, 4), l = t - n, ui = await film(`${lang}/theme/${n}`), old = n ? await film(`${lang}/theme/${n - 1}`) : null, k = n ? smooth(l / 0.32) : 1; game(a2d, 'orbit', t, { shot: 'side', from: 4, k: t / 5, bare: true });
