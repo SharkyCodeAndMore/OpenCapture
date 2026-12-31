@@ -16,6 +16,7 @@
     "dist:store": "node tools/make-store.js",
     "dist:test": "node tools/make-test.js",
     "test:presets": "node tools/test-presets.js",
+    "captures": "node store/captures.js",
     "release": "node tools/release.js"
   },
   "build": {
@@ -61,7 +62,8 @@
   "devDependencies": {
     "electron": "^45.3.0",
     "electron-builder": "^26.18.0",
-    "material-symbols": "^0.48.3"
+    "material-symbols": "^0.48.3",
+    "three": "^0.187.0"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",

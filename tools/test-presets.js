@@ -158,6 +158,7 @@ async function open() {
       await page("openGallery(); selectTile(0, true); document.getAnimations().forEach((a) => a.finish()); 0");
       const at = () => page('galleryIndex');
       const wheel = (d) => page(`$('galleryRow').dispatchEvent(new WheelEvent('wheel', { deltaY: ${d}, bubbles: true, cancelable: true })); 0`);
+      assert.strictEqual(await page("document.querySelector('.gallery-foot [data-i18n-key]').textContent"), 'Wheel');
       await wheel(-100); assert.strictEqual(await at(), 0);
       await wheel(100); assert.strictEqual(await at(), 1);
       await wheel(20); assert.strictEqual(await at(), 1);

@@ -6,7 +6,7 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 
 **[Download the latest version](https://github.com/SharkyCodeAndMore/OpenCapture/releases/latest)** (Windows 10 or 11).
 
-![OpenCapture showing a Nintendo Switch game, with the control bar at the bottom](docs/screenshots/main.jpg)
+![OpenCapture showing a game, with the control bar at the bottom](docs/screenshots/main.jpg)
 
 ## Features
 
@@ -29,8 +29,12 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 |---|---|
 | ![Preset gallery shown when the app opens](docs/screenshots/gallery.jpg) | ![Preset editor with name, icon and background color](docs/screenshots/editor.jpg) |
 | **Preset gallery:** pick the game's preset when the app opens. | **Preset editor:** your own image or an icon with a color. |
-| ![Settings panel with the color and light controls](docs/screenshots/settings.jpg) | ![Update notice with Update now, What's new and Later](docs/screenshots/update.jpg) |
-| **Color and light** controls, saved per preset. | **One-click updates** when a new version is ready. |
+| ![Color and light panel at one side of the game](docs/screenshots/color.jpg) | ![Settings window with its sections and the themes](docs/screenshots/settings.jpg) |
+| **Color and light** controls, saved per preset. | **Settings** by sections, with seven looks to choose from. |
+| ![Update notice with Update now, What's new and Later](docs/screenshots/update.jpg) | |
+| **One-click updates** when a new version is ready. | |
+
+The games in the pictures are made up: they are 3D scenes drawn with code in [store/video](store/video).
 
 The pictures of your presets are in `Videos\OpenCapture\Preajustes`. Clips, recordings and screenshots are made by OpenClips and go to the folder set in OpenClips.
 
@@ -89,21 +93,23 @@ npm run dist
 
 Creates `dist\OpenCapture-Setup-<version>.exe` and the files for automatic updates (`latest.yml` and the `.blockmap`), and signs the update with the private key in `~/.tauri/opencapture.key`. Without that key the build fails. The installer is not signed, so Windows SmartScreen may show a warning when you run it.
 
-## Update the screenshots
-
-The README screenshots come from the app itself, over game pictures of your choice (PNGs). List them in a JSON file; `crop` is the square used for the preset tile (x, y, size):
-
-```json
-[{ "name": "Game", "image": "C:/path/to/game.png", "crop": [420, 0, 1080] }]
-```
-
-Then, in PowerShell:
+## Update the screenshots and the trailer
 
 ```powershell
-$env:SV_SELFTEST='shots'; $env:SV_LANG='en'; $env:SV_OUT="$env:TEMP\oc-shots"; $env:SV_SHOTS='C:\path\to\shots.json'; npx electron .
+npm run captures
 ```
 
-It saves `main`, `gallery`, `editor`, `settings`, `shortcuts`, `about` and `update` as PNG in that folder, then closes.
+Opens the real app over the made-up games and saves the pictures of the README (`docs/screenshots`) and of the Store (`store/screenshots`).
+
+The trailer is made with code too, with its music. It needs [FFmpeg](https://ffmpeg.org):
+
+```powershell
+npx electron store/video/render.js covers
+node store/video/film-ui.js es
+node store/video/make.js es
+```
+
+The first one makes the covers of the games, the second one films the interface of the app, and the third one saves `store/video/out/OpenCapture-trailer-es.mp4`. It also works with `en` and `fr`.
 
 ## Publish a version
 

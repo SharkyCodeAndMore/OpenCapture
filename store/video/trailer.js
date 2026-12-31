@@ -1,212 +1,163 @@
-// The trailer for the Store: flat 2D, drawn only with code. frame(t, lang) draws the second t.
-// Nothing here comes from a real game or console: the games, the console and the controller are made up.
-const W = 1920, H = 1080, LENGTH = 30;
+// The trailer for the Store, cut to the beat of its music (music.js, 120 beats a minute: one every half second).
+// The games are ours (worlds.js); the gallery, the bar and the color panel are the real app, filmed by film-ui.js,
+// and the colors change with the app's own color engine (src/color.js).
+import { studio, clamp, mix, smooth, pop, random, W, H, THREE } from './worlds.js';
+
+export const LENGTH = 36;
 const TEXT = {
-  es: { a: ['Tu consola, en tu PC'], b: ['Abre', 'y juega'], bs: 'La imagen aparece sola', c: ['Un preajuste', 'para cada', 'juego'], cs: 'Con tu propia imagen', d: ['Color y luz', 'a tu gusto'], e: ['Graba con', 'una tecla'], f: ['Elige', 'tu tema'], g: 'Gratis y de código abierto', n: 'Necesitas una capturadora de video USB', games: ['Bosque', 'Carretera', 'Órbita', 'Castillo'], gal: 'Elige un preajuste', before: 'Antes', after: 'Después', saved: 'Grabación guardada', themes: ['Nogal', 'Papel', 'Arcade', 'Cenote'] },
-  en: { a: ['Your console, on your PC'], b: ['Open it', 'and play'], bs: 'The picture shows up by itself', c: ['A preset', 'for each', 'game'], cs: 'With your own picture', d: ['Color and', 'light, your', 'way'], e: ['Record with', 'one key'], f: ['Pick', 'your theme'], g: 'Free and open source', n: 'Requires a USB video capture card', games: ['Woods', 'Highway', 'Orbit', 'Castle'], gal: 'Choose a preset', before: 'Before', after: 'After', saved: 'Recording saved', themes: ['Walnut', 'Paper', 'Arcade', 'Cenote'] },
-  fr: { a: ['Votre console, sur votre PC'], b: ['Ouvrez', 'et jouez'], bs: 'L\'image apparaît toute seule', c: ['Un préréglage', 'pour chaque', 'jeu'], cs: 'Avec votre propre image', d: ['Couleur et', 'lumière à', 'votre goût'], e: ['Enregistrez', 'avec une', 'touche'], f: ['Choisissez', 'votre thème'], g: 'Gratuit et open source', n: 'Nécessite une carte d\'acquisition vidéo USB', games: ['Forêt', 'Route', 'Orbite', 'Château'], gal: 'Choisir un préréglage', before: 'Avant', after: 'Après', saved: 'Enregistrement sauvegardé', themes: ['Noyer', 'Papier', 'Arcade', 'Cénote'] },
+  es: { a1: 'Tu *consola*', a2: 'en tu *PC*', b: ['*Mira*', '*Escucha*', '*Juega*'], c: 'Un *preajuste* para cada juego', d: '*Color* y luz a tu gusto', e: 'Dos *consolas* a la vez', es: 'Cada una con su capturadora', f: 'Elige tu *tema*', g: 'Gratis y de código abierto', n: 'Necesitas una capturadora de video USB', before: 'Antes', after: 'Después', games: ['Bosque Violeta', 'Neón 88', 'Pico Nevado', 'Órbita'] },
+  en: { a1: 'Your *console*', a2: 'on your *PC*', b: ['*Watch*', '*Listen*', '*Play*'], c: 'A *preset* for each game', d: '*Color* and light, your way', e: 'Two *consoles* at once', es: 'Each with its own capture card', f: 'Pick your *theme*', g: 'Free and open source', n: 'Requires a USB video capture card', before: 'Before', after: 'After', games: ['Violet Woods', 'Neon 88', 'Snowy Peak', 'Orbit'] },
+  fr: { a1: 'Votre *console*', a2: 'sur votre *PC*', b: ['*Regardez*', '*Écoutez*', '*Jouez*'], c: 'Un *préréglage* par jeu', d: '*Couleur* et lumière à votre goût', e: 'Deux *consoles* à la fois', es: 'Chacune avec sa carte d’acquisition', f: 'Choisissez votre *thème*', g: 'Gratuit et open source', n: 'Nécessite une carte d’acquisition vidéo USB', before: 'Avant', after: 'Après', games: ['Bois Violet', 'Néon 88', 'Pic Enneigé', 'Orbite'] },
 };
-// The real colors of the themes (src/themes).
-const DARK = { bg: '#101113', surface: '#191b1e', text: '#f4f5f5', muted: '#9a9fa5', line: '#2b2e32', accent: '#e5484d', on: '#fff' };
-const THEMES = [
-  { bg: '#2d3325', surface: '#353c2c', text: '#f6efdf', muted: '#b9b89c', line: '#4a523c', accent: '#f2b04c', on: '#2a1a08' },
-  { bg: '#e4e8e9', surface: '#f8fafa', text: '#15191b', muted: '#59646a', line: '#c5cdd0', accent: '#c8321e', on: '#fff' },
-  { bg: '#17245c', surface: '#1d2d70', text: '#fff6d8', muted: '#aab6ea', line: '#33458f', accent: '#ff5136', on: '#1c0602' },
-  { bg: '#053b41', surface: '#0a4c51', text: '#eefaf3', muted: '#92c2bd', line: '#1c6165', accent: '#7ff0cd', on: '#04302c' },
-];
-const INK = '#141414', PAPER = '#f4f1ea';
-const SCENES = [[0, PAPER], [4.6, '#ffc53d'], [8.8, '#6e56cf'], [13.6, '#0d8577'], [17.8, '#d93d42'], [22.2, '#2d3325'], [26.4, '#0b0b0b']];
-const WIN = { x: 720, y: 204, w: 1100, h: 619 };
+export const THEMES = [['nogal', { es: 'Nogal', en: 'Walnut', fr: 'Noyer' }], ['papel', { es: 'Papel', en: 'Paper', fr: 'Papier' }], ['arcade', { es: 'Arcade', en: 'Arcade', fr: 'Arcade' }], ['cenote', { es: 'Cenote', en: 'Cenote', fr: 'Cénote' }], ['cartucho', { es: 'Cartucho', en: 'Cartridge', fr: 'Cartouche' }]];
+const HOT = '#ffc53d', INK = '#170f2c', RED = '#ff4d52';
 
-let c;
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const seg = (t, a, d) => clamp((t - a) / d);
-const out = (x) => 1 - (1 - x) ** 4;
-const io = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
-const back = (x) => { const k = 1.5; return x <= 0 ? 0 : 1 + (k + 1) * (x - 1) ** 3 + k * (x - 1) ** 2; };
-const mix = (a, b, k) => a + (b - a) * k;
-const at = (alpha, fn) => { if (alpha <= 0) return; c.save(); c.globalAlpha *= clamp(alpha); fn(); c.restore(); };
-const box = (x, y, w, h, r, color) => { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
-const dot = (x, y, r, color) => { if (r <= 0) return; c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
-const poly = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
-const clip = (x, y, w, h, r, fn) => { c.save(); c.beginPath(); c.roundRect(x, y, w, h, r); c.clip(); fn(); c.restore(); };
-const pop = (x, y, k, fn) => { if (k <= 0) return; c.save(); c.translate(x, y); c.scale(k, k); fn(); c.restore(); };
-function write(s, x, y, size, color, { w = 700, align = 'left' } = {}) { c.font = `${w} ${size}px Montserrat`; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillStyle = color; c.fillText(s, x, y); }
-function icon(name, x, y, size, color) { c.font = `${size}px Icons`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(name, x, y); }
-// Lines of text that rise from behind an edge, one after another.
-function lines(list, x, y, size, color, t, opts = {}) {
-  list.forEach((s, i) => {
-    const k = out(seg(t, i * 0.09, 0.7)), top = y + i * size * 1.12;
-    if (k <= 0) return;
-    c.save(); c.beginPath(); c.rect(0, top - size, W, size * 1.28); c.clip();
-    write(s, x, top + (1 - k) * size * 1.3, size, color, { w: 800, ...opts }); c.restore();
+const cv = document.getElementById('v'), c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
+const canvas = (w = W, h = H) => { const o = document.createElement('canvas'); o.width = w; o.height = h; return o; };
+const st = studio(canvas()), A = canvas(), B = canvas(), a2d = A.getContext('2d'), b2d = B.getContext('2d');
+let T = TEXT.es, lang = 'es';
+
+// ---------- Pictures of the app ----------
+const films = new Map();
+async function film(name) { if (!films.has(name)) { const i = new Image(); i.src = `out/ui/${name}.webp`; await i.decode(); films.set(name, i); if (films.size > 24) films.delete(films.keys().next().value); } return films.get(name); }
+const num = (n) => String(n).padStart(3, '0');
+
+// ---------- Letters ----------
+const font = (size, w = 900) => { c.font = `${w} ${size}px Montserrat`; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.lineJoin = 'round'; };
+// The words jump in one after another. `left` is the time until they go away.
+function title(text, t, left, x, y, size, { gap = 0.07, wide = W - 160 } = {}) {
+  const words = text.split(' ').reduce((a, w) => { const on = a.open || w.includes('*'); a.list.push([w.replaceAll('*', ''), on]); a.open = on && (w.match(/\*/g) || []).length % 2 === 1 ? !a.open : a.open && !w.endsWith('*'); return a; }, { list: [], open: false }).list;
+  c.save(); font(size); c.letterSpacing = `${-size * 0.02}px`;
+  const sp = size * 0.25, ws = words.map(([w]) => c.measureText(w).width), all = ws.reduce((a, q) => a + q, 0) + sp * (words.length - 1), fit = Math.min(1, wide / all), out = smooth(left / 0.2);
+  c.translate(x, y); c.scale(fit, fit); let at = -all / 2;
+  words.forEach(([w, hot], i) => {
+    const k = clamp((t - i * gap) / 0.42), e = pop(k);
+    if (k > 0) {
+      c.save(); c.globalAlpha = clamp(k * 4) * out; c.translate(at + ws[i] / 2, (1 - e) * size * 0.95 - (1 - out) * size * 0.25); c.rotate((1 - e) * (i % 2 ? 0.16 : -0.16)); c.scale(0.7 + 0.3 * e, 0.7 + 0.3 * e); c.translate(-ws[i] / 2, 0);
+      c.strokeStyle = c.fillStyle = INK; c.lineWidth = size * 0.2; c.shadowColor = 'rgba(10,4,30,.5)'; c.shadowBlur = size * 0.24; c.shadowOffsetY = size * 0.1; c.strokeText(w, 0, size * 0.085); c.shadowColor = 'transparent'; c.strokeText(w, 0, 0);
+      c.fillStyle = hot ? HOT : '#fff'; c.fillText(w, 0, 0); c.restore();
+    }
+    at += ws[i] + sp;
   });
-}
-
-// ---------- The made-up games, on a 1600 x 900 screen ----------
-
-function hero(x, y, s, run, air) {
-  const step = Math.sin(run) * 9;
-  c.save(); c.translate(x, y); c.scale(s, s);
-  box(-17, -20 - (air ? 6 : 0), 13, 24 + (air ? 0 : step), 6, '#23304d'); box(5, -20 - (air ? 2 : 0), 13, 24 - (air ? 0 : step), 6, '#23304d');
-  poly([[-22, -58], [-62 - step, -66 + step], [-56 - step, -46 + step], [-20, -46]], '#ffc53d'); // scarf
-  box(-28, -96, 56, 82, 26, '#e5484d'); box(-26, -62, 52, 14, 7, '#ffc53d');
-  box(-4, -88, 32, 22, 11, '#fff'); dot(12, -77, 5, '#23304d'); dot(22, -77, 5, '#23304d');
   c.restore();
 }
-function woods(t) {
-  c.fillStyle = '#8fd3f4'; c.fillRect(0, 0, 1600, 900);
-  dot(1260, 210, 88, '#fff3c4');
-  const loop = (speed, gap, fn) => { const off = (t * speed) % gap, base = Math.floor((t * speed) / gap); for (let i = -1; i < 1600 / gap + 2; i++) fn(i * gap - off, base + i); };
-  loop(26, 620, (x, n) => { const y = 170 + ((n * 97) % 90); box(x, y, 220, 52, 26, '#fff'); box(x + 46, y - 34, 110, 70, 35, '#fff'); });
-  loop(50, 560, (x, n) => poly([[x - 120, 720], [x + 200, 360 + ((n * 53) % 70)], [x + 520, 720]], '#6cb7c9'));
-  loop(110, 420, (x) => poly([[x - 90, 740], [x + 160, 500], [x + 410, 740]], '#4d9e8a'));
-  loop(230, 300, (x, n) => { const h = 210 + ((n * 71) % 80); box(x + 62, 740 - 80, 26, 90, 6, '#7a4a2b'); poly([[x, 690], [x + 75, 740 - h], [x + 150, 690]], '#2f7d5b'); poly([[x + 14, 610], [x + 75, 740 - h - 60], [x + 136, 610]], '#3b946c'); });
-  c.fillStyle = '#57b35f'; c.fillRect(0, 740, 1600, 26); c.fillStyle = '#8a5a35'; c.fillRect(0, 766, 1600, 140);
-  loop(420, 160, (x, n) => box(x, 806 + ((n * 37) % 40), 58, 16, 8, '#74492a'));
-  const cycle = 840, u = ((t * 420) % cycle) / cycle, crate = 520 + (1 - u) * cycle - 280;
-  for (const x of [crate - cycle, crate, crate + cycle]) { box(x, 660, 84, 84, 10, '#c98a4b'); box(x + 12, 672, 60, 60, 6, '#dba564'); }
-  const j = clamp((u - 0.52) / 0.44), air = j > 0 && j < 1, y = 742 - Math.sin(j * Math.PI) * 210;
-  for (const x of [crate, crate + cycle]) for (let i = 0; i < 3; i++) { const cx = x + 42 + (i - 1) * 86, cy = 500 - (i === 1 ? 38 : 0); if (cx > 545) { dot(cx, cy, 24, '#e39a16'); c.save(); c.translate(cx, cy); c.scale(Math.abs(Math.cos(t * 4 + i)) * 0.7 + 0.3, 1); dot(0, 0, 19, '#ffd257'); c.restore(); } }
-  hero(500, y, 1.25, t * 15, air);
+function line(text, t, left, x, y, size, color = '#fff') { const k = smooth(t / 0.35) * smooth(left / 0.2); if (k <= 0) return; c.save(); c.globalAlpha = k; font(size, 700); c.textAlign = 'center'; c.fillStyle = color; c.shadowColor = 'rgba(10,4,30,.9)'; c.shadowBlur = size * 0.5; c.shadowOffsetY = 2; for (let i = 0; i < 2; i++) c.fillText(text, x, y + (1 - smooth(t / 0.35)) * 26); c.restore(); }
+const low = (a = 0.55) => { const g = c.createLinearGradient(0, H * 0.58, 0, H); g.addColorStop(0, 'rgba(20,8,40,0)'); g.addColorStop(1, `rgba(20,8,40,${a})`); c.fillStyle = g; c.fillRect(0, 0, W, H); };
+const shade = (a) => { c.fillStyle = `rgba(16,8,34,${a})`; c.fillRect(0, 0, W, H); };
+function burst(x, y, t, r = 300, n = 16) { if (t < 0 || t > 0.6) return; const k = t / 0.6, e = 1 - (1 - k) ** 3; c.save(); c.translate(x, y); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.2, d = r * (0.6 + 0.5 * ((i * 7) % 5) / 4) * e, s = 22 * (1 - k) * (1 + (i % 3) * 0.4); c.save(); c.translate(Math.cos(a) * d, Math.sin(a) * d); c.rotate(a); c.fillStyle = [HOT, '#fff', RED, '#7ff5e0'][i % 4]; c.beginPath(); c.roundRect(-s, -s / 3, s * 2, s / 1.5, s / 3); c.fill(); c.restore(); } c.restore(); }
+
+// ---------- What each game shows on top, like any game ----------
+const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+function hud(g, name, d, s) {
+  g.save(); g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const put = (text, x, y, size, color, align = 'left') => { g.font = `italic 900 ${size}px Montserrat`; g.textAlign = align; g.lineWidth = size * 0.16; g.strokeStyle = INK; g.strokeText(text, x, y); g.fillStyle = color; g.fillText(text, x, y); };
+  if (name === 'woods') {
+    for (let i = 0; i < 3; i++) for (const [o, col] of [[8, INK], [0, i < 2 || s % 1 < 2 ? '#ff5a6a' : '#5a3a5a']]) HEART.forEach((r, y) => [...r].forEach((q, x) => { if (q === '#') { g.fillStyle = col; g.fillRect(64 + i * 86 + x * 10 - o / 2, 56 + y * 10 - o / 2, 10 + o, 10 + o); } }));
+    g.save(); g.translate(W - 230, 86); g.scale(1, 1.25); g.rotate(Math.PI / 4); g.fillStyle = INK; g.fillRect(-29, -29, 58, 58); g.fillStyle = '#4fe0cc'; g.fillRect(-23, -23, 46, 46); g.fillStyle = '#b9fff2'; g.fillRect(-23, -23, 23, 23); g.restore(); put(String(20 + d.gems), W - 170, 90, 68, '#fff');
+  } else if (name === 'neon') { put(String(d.speed), W - 220, H - 150, 130, '#fff', 'right'); put('KM/H', W - 205, H - 122, 46, '#35e6ff'); put('1', 80, 110, 120, HOT); put('/8', 160, 128, 56, '#fff'); for (let i = 0; i < 14; i++) { g.fillStyle = i < 9 + 3 * Math.sin(s * 5) ? (i > 9 ? '#ff4d7a' : '#35e6ff') : 'rgba(255,255,255,.2)'; g.beginPath(); g.moveTo(W - 520 + i * 30, H - 60); g.lineTo(W - 500 + i * 30, H - 60); g.lineTo(W - 492 + i * 30, H - 86); g.lineTo(W - 512 + i * 30, H - 86); g.fill(); } }
+  else if (name === 'orbit') { put(String(d.score).padStart(7, '0'), W - 70, 90, 68, '#fff', 'right'); g.fillStyle = INK; g.beginPath(); g.roundRect(64, 62, 392, 46, 14); g.fill(); g.fillStyle = '#7ff5e0'; g.beginPath(); g.roundRect(72, 70, 292, 30, 8); g.fill(); }
+  else if (name === 'snow') { put((41.2 + s).toFixed(2), W - 70, 90, 72, '#fff', 'right'); const k = d.fly ? pop(clamp(d.spin * 5)) : d.land >= 0 ? 1 - smooth((d.land - 0.7) / 0.4) : 0; if (k > 0) { g.save(); g.translate(W / 2, 200); g.scale(k, k); put(d.fly ? Math.round(d.spin * 360 / 10) * 10 + '°' : '360°  +500', 0, 0, 128, d.fly ? '#fff' : HOT, 'center'); g.restore(); } }
+  g.restore();
 }
-function highway(t) {
-  c.fillStyle = '#2b1a55'; c.fillRect(0, 0, 1600, 900); dot(800, 420, 210, '#ff7a59');
-  for (let i = 0; i < 5; i++) { c.fillStyle = '#2b1a55'; c.fillRect(560, 400 + i * 34 - 60, 480, 6 + i * 3); }
-  for (let i = 0; i < 9; i++) box(i * 190 - 40, 470 - 60 - ((i * 73) % 130), 120, 300, 0, '#3f2878');
-  c.fillStyle = '#1c1138'; c.fillRect(0, 480, 1600, 420); poly([[720, 480], [880, 480], [1700, 900], [-100, 900]], '#4a3a7c');
-  for (let i = 0; i < 9; i++) { const z = ((i / 9 + t * 0.7) % 1) ** 2.4, y = 480 + z * 420; box(800 - 9 * z * 1.6 - 1, y, 18 * z * 1.6 + 2, 60 * z + 2, 3, '#ffd257'); }
-  const x = 800 + Math.sin(t * 1.3) * 150; box(x - 130, 610, 260, 86, 26, '#12a594'); box(x - 92, 560, 184, 70, 28, '#7ff0cd'); box(x - 118, 680, 54, 50, 14, '#120a26'); box(x + 64, 680, 54, 50, 14, '#120a26'); box(x - 114, 634, 48, 20, 8, '#ff5136'); box(x + 66, 634, 48, 20, 8, '#ff5136');
-}
-function orbit(t) {
-  c.fillStyle = '#0b1b3a'; c.fillRect(0, 0, 1600, 900);
-  for (let i = 0; i < 46; i++) dot((((i * 397) % 1700) - t * (30 + (i % 4) * 26) % 1700 + 3400) % 1700 - 50, (i * 211) % 900, 2 + (i % 4), '#c7d6ff');
-  dot(1190, 420, 210, '#f2b04c'); c.save(); c.translate(1190, 420); c.rotate(-0.35); c.scale(1, 0.24); c.lineWidth = 38; c.strokeStyle = '#f6efdf'; c.beginPath(); c.arc(0, 0, 320, 0.12, Math.PI - 0.12); c.stroke(); c.restore();
-  const y = 470 + Math.sin(t * 2) * 60; poly([[330, y - 26], [330 - 70 - Math.sin(t * 30) * 16, y], [330, y + 26]], '#ff7a59'); poly([[320, y - 60], [560, y], [320, y + 60]], '#eef2ff'); poly([[320, y - 60], [270, y - 110], [400, y - 40]], '#e5484d'); poly([[320, y + 60], [270, y + 110], [400, y + 40]], '#e5484d'); dot(430, y, 19, '#3b82f6');
-}
-function castle(t) {
-  c.fillStyle = '#f7b267'; c.fillRect(0, 0, 1600, 900); dot(800, 380, 250, '#ffe3a6'); poly([[-60, 760], [420, 470], [800, 760]], '#d9754f'); poly([[760, 760], [1240, 430], [1700, 760]], '#d9754f');
-  box(560, 420, 480, 380, 0, '#5b2a45'); for (const x of [500, 960]) { box(x, 330, 140, 470, 0, '#722f52'); poly([[x - 22, 330], [x + 70, 190], [x + 162, 330]], '#e5484d'); box(x + 48, 420, 44, 70, 22, '#ffd257'); }
-  box(730, 600, 140, 200, 70, '#2c1425'); c.fillStyle = '#4a7a4c'; c.fillRect(0, 780, 1600, 120);
-  for (const x of [570, 1030]) { const f = Math.sin(t * 5 + x) * 8; poly([[x, 190], [x, 120], [x + 74, 140 + f], [x, 162]], '#ffd257'); }
-}
-const GAMES = [woods, highway, orbit, castle];
-// Draws a game inside a rectangle, cropping what doesn't fit.
-function game(fn, x, y, w, h, t, filter) {
-  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); const k = Math.max(w / 1600, h / 900); c.translate(x + w / 2, y + h / 2); c.scale(k, k); c.translate(-800, -450); fn(t); c.restore();
-  if (filter) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.globalCompositeOperation = 'saturation'; c.fillStyle = `rgba(128,128,128,${filter})`; c.fillRect(x, y, w, h); c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgba(120,125,130,${filter * 0.42})`; c.fillRect(x, y, w, h); c.restore(); }
+// Draws a game on a 2D canvas. `punch` is the time since the cut: the picture lands with a small bump.
+function game(g, name, t, o = {}, punch = 9) {
+  const w = st.get(name), d = w.at(t, o) || {}, z = 1 + 0.07 * Math.exp(-punch * 11);
+  g.drawImage(st.draw(w), W / 2 - W * z / 2, H / 2 - H * z / 2, W * z, H * z); if (!o.bare) hud(g, name, d, (o.from || 0) + t); return d;
 }
 
-// ---------- The app ----------
+// ---------- The app's own color engine, on our games ----------
+const grade = () => { const src = canvas(); Object.assign(src, { videoWidth: W, videoHeight: H, requestVideoFrameCallback() {} }); const v = new window.ColorView(src, canvas()); return (from, p) => { src.getContext('2d').drawImage(from, 0, 0); v.set(p); return Object.keys(p).some((k) => p[k]) ? v.canvas : src; }; };
+const dull = grade(), fixed = grade();
+export const LOOK = (k) => ({ range: 0, exposure: Math.round(10 * k) * 1, contrast: Math.round(46 * k), vibrance: Math.round(48 * k), saturation: Math.round(40 * k) });
+export const lookAt = (t) => smooth(clamp((t - 0.9) / 1.3)); // how far the sliders have moved, `t` seconds into that scene
 
-function bar(k, th, rec) {
-  const list = ['volume_up', 'photo_camera', 'radio_button_checked', 'grid_view', 'folder_open', 'settings', 'fullscreen'], w = 620, x = WIN.x + (WIN.w - w) / 2, y = WIN.y + WIN.h - 92 + (1 - k) * 120;
-  box(x, y, w, 68, 20, th.bg);
-  list.forEach((n, i) => { const cx = x + 46 + i * ((w - 92) / 6); if (rec && i === 2) dot(cx, y + 34, 17, '#ff4b4f'); else icon(n, cx, y + 35, 34, th.text); });
+// ---------- The floating windows ----------
+function windowOn(win, name, content) { // `content` draws the 1920 x 1080 inside
+  const g = win.canvas.getContext('2d'); g.clearRect(0, 0, 1920, 1130); g.save(); g.beginPath(); g.roundRect(0, 0, 1920, 1130, 20); g.clip(); g.fillStyle = '#202022'; g.fillRect(0, 0, 1920, 50);
+  g.font = '500 23px "Segoe UI"'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#e8e8e8'; g.fillText('OpenCapture', 60, 26); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.beginPath(); g.arc(32, 25, 5, 0, 7); g.fill(); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(32 + a * 5, 25 + b * 11); g.lineTo(32 + a * 11, 25 + b * 11); g.lineTo(32 + a * 11, 25 + b * 5); g.stroke(); }
+  g.lineWidth = 2; g.strokeStyle = '#d8d8d8'; g.beginPath(); g.moveTo(1772, 25); g.lineTo(1788, 25); g.rect(1822, 17, 15, 15); g.moveTo(1872, 17); g.lineTo(1888, 33); g.moveTo(1888, 17); g.lineTo(1872, 33); g.stroke();
+  g.translate(0, 50); content(g); g.restore(); win.face.tex.needsUpdate = true;
 }
-function buttons(color) { // minimize, maximize and close, as in Windows
-  const y = WIN.y - 23, x = WIN.x + WIN.w - 18; c.strokeStyle = color; c.lineWidth = 2.5; c.lineCap = 'round'; c.beginPath();
-  c.moveTo(x - 7, y - 7); c.lineTo(x + 7, y + 7); c.moveTo(x + 7, y - 7); c.lineTo(x - 7, y + 7); c.roundRect(x - 57, y - 7, 14, 14, 2); c.moveTo(x - 107, y); c.lineTo(x - 93, y); c.stroke();
-  write('OpenCapture', WIN.x + 6, y + 7, 20, color, { w: 600 });
+function stage(list, eye, aim, back) {
+  const s = st.get('stage'), g = s.backC.getContext('2d'); g.save(); g.filter = 'blur(9px) saturate(1.15) brightness(.8)'; g.drawImage(back, -16, -9, 512, 288); g.restore(); s.back.tex.needsUpdate = true;
+  s.wins.forEach((w, i) => { const p = list[i]; w.visible = !!p; if (p) { w.position.set(...p.at); w.rotation.set(...(p.turn || [0, 0, 0])); w.scale.setScalar(p.size || 1); w.children[0].material.opacity = p.shadow ?? 0.6; } });
+  s.cam.position.set(...eye); s.cam.lookAt(...aim); s.cam.updateMatrixWorld(); const dir = new THREE.Vector3(); s.cam.getWorldDirection(dir); s.back.position.copy(s.cam.position).addScaledVector(dir, 40); s.back.quaternion.copy(s.cam.quaternion); const h = 2 * 40 * Math.tan(17 * Math.PI / 180); s.back.scale.set(h * 16 / 9, h, 1);
+  c.drawImage(st.draw(s), 0, 0);
 }
-function appWindow(content) {
-  box(WIN.x - 12, WIN.y - 46, WIN.w + 24, WIN.h + 58, 22, INK);
-  buttons('#cfcfcf');
-  clip(WIN.x, WIN.y, WIN.w, WIN.h, 12, content);
-}
-function monitor(x, y, k, screen) { pop(x, y, k, () => { box(-46, 200, 92, 80, 0, '#2a2a2a'); box(-130, 270, 260, 22, 11, '#2a2a2a'); box(-330, -200, 660, 400, 26, INK); clip(-308, -178, 616, 346.5, 10, screen); }); }
-function logo(x, y, s, k) {
-  pop(x, y, s, () => {
-    box(-160, -160, 320, 320, 70, '#0b0b0b'); c.strokeStyle = '#fff'; c.lineWidth = 24; c.lineCap = c.lineJoin = 'round';
-    const d = 92 + (1 - k) * 60, l = 52;
-    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.beginPath(); c.moveTo(a * (d - l), b * d); c.lineTo(a * d, b * d); c.lineTo(a * d, b * (d - l)); c.stroke(); }
-    dot(0, 0, 49 * clamp(k * 1.2), '#fff');
-  });
-}
+const FULL = 1.8 / Math.tan(17 * Math.PI / 180), MID = -25 / 1130 * 6.4 * 1130 / 1920; // where the camera sees only the inside of a window
 
-// ---------- Scenes ----------
-
-const caption = (list, color, t, sub) => {
-  const y = 540 - (list.length - 1) * 42 + (sub ? -14 : 14);
-  lines(list, 100, y, list.some((s) => s.length > 12) ? 70 : 78, color, t);
-  if (sub) at(out(seg(t, 0.45, 0.6)), () => write(sub, 102, y + (list.length - 1) * 80 + 84, 32, color, { w: 500 }));
-};
-const DRAW = [
-  (t, T, g) => {
-    lines(T.a, W / 2, 230, 92, INK, t - 0.25, { align: 'center' });
-    const y = 620, a = back(seg(t, 0.5, 0.6)), b = back(seg(t, 0.8, 0.6)), m = back(seg(t, 1.1, 0.6)), l1 = io(seg(t, 1.5, 0.5)), l2 = io(seg(t, 1.9, 0.5));
-    c.lineCap = 'round'; c.lineWidth = 14; c.strokeStyle = '#b9b3a6';
-    const cable = (x1, x2, k) => { if (k <= 0) return; c.beginPath(); for (let i = 0; i <= 40 * k; i++) { const u = i / 40; c.lineTo(mix(x1, x2, u), y + Math.sin(u * Math.PI) * 46); } c.stroke(); };
-    cable(560, 800, l1); cable(960, 1200, l2);
-    for (let i = 0; i < 3; i++) for (const [x1, x2] of [[560, 800], [960, 1200]]) if (t > 2.4) { const u = (t * 1.1 + i / 3) % 1; dot(mix(x1, x2, u), y + Math.sin(u * Math.PI) * 46, 11, '#e5484d'); }
-    pop(370, y, a, () => { box(-190, -112, 380, 224, 50, '#5a6472'); box(-118, -88, 236, 176, 14, INK); clip(-108, -78, 216, 156, 8, () => game(woods, -108, -78, 216, 156, g)); dot(-154, -30, 21, '#2b323c'); box(-163, 26, 18, 48, 5, '#2b323c'); box(-178, 41, 48, 18, 5, '#2b323c'); dot(154, 40, 21, '#2b323c'); for (const [p, q] of [[0, -18], [0, 18], [-18, 0], [18, 0]]) dot(154 + p, -38 + q, 8, '#ffc53d'); });
-    pop(880, y, b, () => { box(-92, -52, 184, 104, 24, INK); dot(-52, 0, 9, t > 2.4 ? '#46d17a' : '#555'); box(-24, -7, 84, 14, 7, '#3a3a3a'); });
-    monitor(1520, y - 10, m, () => { c.fillStyle = '#1d1f22'; c.fillRect(-308, -178, 616, 347); const on = io(seg(t, 2.6, 0.45)); if (on > 0) { c.save(); c.beginPath(); c.arc(0, -5, on * 370, 0, 7); c.clip(); game(woods, -308, -178, 616, 347, g); c.restore(); } });
-  },
-  (t, T, g) => { caption(T.b, INK, t - 0.35, T.bs); appWindow(() => { game(woods, WIN.x, WIN.y, WIN.w, WIN.h, g); bar(out(seg(t, 1.3, 0.6)) * (1 - io(seg(t, 3.5, 0.5))), DARK); }); },
-  (t, T, g) => {
-    caption(T.c, '#fff', t - 0.35, T.cs);
-    const chosen = t < 1.7 ? 0 : t < 2.5 ? 1 : 2, go = io(seg(t, 3.5, 0.6));
-    appWindow(() => {
-      c.fillStyle = DARK.bg; c.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); write(T.gal, WIN.x + 50, WIN.y + 82, 32, DARK.text);
-      GAMES.forEach((fn, i) => {
-        const k = back(seg(t, 0.55 + i * 0.1, 0.55)), sel = i === chosen ? out(seg(t, [0.9, 1.7, 2.5][chosen], 0.25)) : 0, s = 222, x = WIN.x + 50 + i * 259 + s / 2, y = WIN.y + 290;
-        pop(x, y, k * (1 + sel * 0.07), () => { if (sel) box(-s / 2 - 9, -s / 2 - 9, s + 18, s + 18, 36, `rgba(255,255,255,${sel})`); clip(-s / 2, -s / 2, s, s, 28, () => game(fn, -s / 2, -s / 2, s, s, g)); write(T.games[i], 0, s / 2 + 54, 27, sel ? DARK.text : DARK.muted, { align: 'center', w: 600 }); });
-      });
-      if (go > 0) { const s = 222, x = WIN.x + 50 + 2 * 259, y = WIN.y + 290 - s / 2; const r = [mix(x, WIN.x, go), mix(y, WIN.y, go), mix(s, WIN.w, go), mix(s, WIN.h, go)]; clip(...r, mix(28, 0, go), () => game(orbit, ...r, g)); }
-    });
-  },
-  (t, T, g) => {
-    caption(T.d, '#fff', t - 0.35);
-    const k = t < 1 ? 0 : t < 2.2 ? io(seg(t, 1, 1.1)) * 0.78 : 0.78 - io(seg(t, 2.4, 0.9)) * 0.28, x = WIN.x + WIN.w * k;
-    appWindow(() => {
-      game(castle, WIN.x, WIN.y, WIN.w, WIN.h, g, 0.75);
-      if (k > 0) { c.save(); c.beginPath(); c.rect(WIN.x, WIN.y, WIN.w * k, WIN.h); c.clip(); game(castle, WIN.x, WIN.y, WIN.w, WIN.h, g); c.restore(); box(x - 4, WIN.y, 8, WIN.h, 0, '#fff'); dot(x, WIN.y + WIN.h / 2, 34, '#fff'); poly([[x - 20, WIN.y + WIN.h / 2], [x - 8, WIN.y + WIN.h / 2 - 11], [x - 8, WIN.y + WIN.h / 2 + 11]], INK); poly([[x + 20, WIN.y + WIN.h / 2], [x + 8, WIN.y + WIN.h / 2 - 11], [x + 8, WIN.y + WIN.h / 2 + 11]], INK); }
-      const tag = (s, px, a) => at(a, () => { c.font = '700 26px Montserrat'; const w = c.measureText(s).width + 44; box(px - (px > WIN.x + 500 ? w : 0), WIN.y + 24, w, 50, 25, DARK.bg); write(s, px - (px > WIN.x + 500 ? w : 0) + 22, WIN.y + 58, 26, '#fff'); });
-      tag(T.after, WIN.x + 24, seg(t, 1.3, 0.3)); tag(T.before, WIN.x + WIN.w - 24, seg(t, 0.6, 0.3));
-    });
-  },
-  (t, T, g) => {
-    caption(T.e, '#fff', t - 0.35);
-    const hit = 1.35, end = 3.25, rec = t > hit && t < end, press = Math.max(1 - Math.abs(t - hit) / 0.13, 1 - Math.abs(t - end) / 0.13, 0);
-    appWindow(() => {
-      game(highway, WIN.x, WIN.y, WIN.w, WIN.h, g); bar(1, DARK, rec);
-      if (rec) { const s = Math.floor((t - hit) * 9); box(WIN.x + 26, WIN.y + 26, 190, 58, 29, DARK.bg); if (Math.sin((t - hit) * 9) > -0.4) dot(WIN.x + 58, WIN.y + 55, 11, '#ff4b4f'); write('0:' + String(s).padStart(2, '0'), WIN.x + 84, WIN.y + 66, 30, '#fff'); }
-      const k = back(seg(t, end + 0.12, 0.45)); pop(WIN.x + WIN.w / 2, WIN.y + 58, k, () => { c.font = '600 28px Montserrat'; const w = c.measureText(T.saved).width + 104; box(-w / 2, -32, w, 64, 32, DARK.bg); icon('check', -w / 2 + 40, 1, 34, '#46d17a'); write(T.saved, -w / 2 + 68, 10, 28, '#fff', { w: 600 }); });
-    });
-    pop(WIN.x + 6, WIN.y + WIN.h + 2, back(seg(t, 0.75, 0.5)), () => { box(-78, -70, 156, 156, 30, '#b8b2a4'); box(-78, -84 + press * 13, 156, 152, 30, PAPER); write('R', 0, 20 + press * 13, 86, INK, { align: 'center', w: 800 }); });
-  },
-  (t, T, g) => {
-    const n = clamp(Math.floor((t - 0.5) / 0.85), 0, 3), local = t - 0.5 - n * 0.85, k = n ? io(seg(local, 0, 0.45)) : 1;
-    const layer = (i) => {
-      const th = THEMES[i]; c.fillStyle = th.bg; c.fillRect(0, 0, W, H); caption(T.f, th.text, t - 0.35, undefined); at(seg(t, 0.8, 0.3), () => write(T.themes[i], 102, 690, 36, th.accent, { w: 700 }));
-      box(WIN.x - 12, WIN.y - 46, WIN.w + 24, WIN.h + 58, 22, th.line);
-      buttons(th.muted);
-      clip(WIN.x, WIN.y, WIN.w, WIN.h, 12, () => {
-        c.fillStyle = th.surface; c.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); write(T.gal, WIN.x + 50, WIN.y + 82, 32, th.text);
-        GAMES.forEach((fn, j) => { const s = 222, x = WIN.x + 50 + j * 259, y = WIN.y + 150; if (j === 1) box(x - 9, y - 9, s + 18, s + 18, 36, th.accent); clip(x, y, s, s, 28, () => game(fn, x, y, s, s, g)); write(T.games[j], x + s / 2, y + s + 52, 27, j === 1 ? th.text : th.muted, { align: 'center', w: 600 }); });
-        box(WIN.x + 50, WIN.y + WIN.h - 108, 190, 62, 18, th.accent); icon('check', WIN.x + 145, WIN.y + WIN.h - 76, 38, th.on); box(WIN.x + 262, WIN.y + WIN.h - 108, 62, 62, 18, th.bg); icon('settings', WIN.x + 293, WIN.y + WIN.h - 76, 34, th.text); box(WIN.x + 346, WIN.y + WIN.h - 108, 62, 62, 18, th.bg); icon('palette', WIN.x + 377, WIN.y + WIN.h - 76, 34, th.text);
-      });
-    };
-    if (k < 1) layer(n - 1);
-    c.save(); if (k < 1) { c.beginPath(); c.arc(WIN.x + 377, WIN.y + WIN.h - 76, k * 1700, 0, 7); c.clip(); } layer(n); c.restore();
-  },
-  (t, T) => {
-    const k = back(seg(t, 0.25, 0.7)), up = io(seg(t, 0.9, 0.6));
-    dot(W / 2, 540 - up * 150, 210 * k, '#fff'); logo(W / 2, 540 - up * 150, k * 0.82, out(seg(t, 0.5, 0.7)));
-    lines(['OpenCapture'], W / 2, 742, 116, '#fff', t - 1.15, { align: 'center' });
-    at(out(seg(t, 1.6, 0.6)), () => write(T.g, W / 2, 822, 42, '#ffc53d', { align: 'center', w: 600 }));
-    at(out(seg(t, 1.9, 0.6)), () => write(T.n, W / 2, 900, 29, '#a8a8a8', { align: 'center', w: 500 }));
-  },
+// ---------- The scenes: [seconds, draw(t, seconds left)] ----------
+const SCENES = [
+  [6, async (t, left) => {
+    game(a2d, 'woods', t, { shot: 'flat', from: 3 });
+    const d = st.get('desk'); d.at(t, A, smooth((t - 3.75) / 0.3)); c.drawImage(st.draw(d), 0, 0);
+    if (t > 5.74) { c.save(); c.globalAlpha = smooth((t - 5.74) / 0.1); c.drawImage(A, 0, 0); c.restore(); }
+    low(0.5 * (1 - smooth((t - 4.9) / 0.4))); title(T.a1, t - 0.5, 2.5 - t, W / 2, 960, 170); title(T.a2, t - 4, 5.35 - t, W / 2, 960, 170);
+  }],
+  [2, async (t, left) => { t < 1 ? game(c, 'woods', t, { shot: 'chase', from: 4.0, k: t }, t) : game(c, 'woods', t, { shot: 'front', from: 3.85, k: t - 1 }, t - 1); low(); title(T.b[0], t - 0.02, 9, W / 2, 965, 210); burst(W / 2, 900, t, 700, 22); }],
+  [2, async (t) => { t < 1 ? game(c, 'neon', t, { shot: 'chase', from: 1.1, k: t, drop: 1.5 }, t) : game(c, 'neon', t, { shot: 'front', from: 1.3, k: t - 1, drop: 1.1 }, t - 1); low(); const k = pop((t - 0.1) / 0.4), b = await film('bar/' + num(clamp(Math.floor((t - 0.4) * 60), 0, 59))); c.drawImage(b, 0, (1 - k) * 260); title(T.b[1], t - 0.02, 9, W / 2, 865, 200); }],
+  [2, async (t) => { const s = st.get('snow'); t < 1 ? game(c, 'snow', t, { shot: 'chase', from: s.ramp - 1.05, k: t }, t) : game(c, 'snow', t, { shot: 'side', from: s.ramp - 1.05, k: t - 1 }, t - 1); low(); title(T.b[2], t - 0.02, 9, W / 2, 965, 210); }],
+  [5, async (t, left) => {
+    const go = smooth((t - 4.45) / 0.5), e = pop(t / 0.55), ui = await film(`${lang}/gallery/${num(Math.min(299, Math.floor(t * 60)))}`);
+    game(a2d, 'orbit', t - 4.5, { shot: 'chase', from: 1, k: clamp((t - 4.5) / 1.5) }); if (t < 4.4) { game(b2d, 'woods', t, { shot: 'wide', from: 12, k: t / 5, bare: true }); }
+    const s = st.get('stage'); windowOn(s.wins[0], '', (g) => { g.drawImage(t < 4.4 ? B : A, 0, 0); g.drawImage(ui, 0, 0); });
+    const k = t / 4.5, a = mix(-0.34, 0.2, smooth(k * 0.6 + 0.2)) * (1 - go), r = mix(mix(8.9, 8.1, k), FULL, go);
+    stage([{ at: [0, (1 - e) * -5, 0], turn: [mix(-0.06, 0, go), 0, (1 - e) * 0.14], shadow: 0.6 * (1 - go) }], [Math.sin(a) * r, mix(mix(0.5, -0.1, k), MID, go), Math.cos(a) * r], [0, mix(-0.42, MID, go), 0], t < 4.4 ? B : A);
+    low(0.6 * (1 - go)); title(T.c, t - 0.35, 4.55 - t, W / 2, 1010, 118);
+  }],
+  [1, async (t) => { game(c, 'orbit', t + 0.5, { shot: 'chase', from: 1, k: (t + 0.5) / 1.5 }); }],
+  [4, async (t, left) => {
+    game(a2d, 'woods', t, { shot: 'wide', from: 13.2, k: t / 4 }); const flat = dull(A, { range: 2, saturation: -42, contrast: -38, exposure: -6 }), k = lookAt(t), good = fixed(flat, k ? LOOK(k) : {}); c.drawImage(good, 0, 0);
+    const wipe = t < 2.5 ? 0 : t < 3.05 ? smooth((t - 2.5) / 0.55) * 0.54 : 0.54 - smooth((t - 3.15) / 0.6) * 0.54; // before and after
+    if (wipe > 0.001) { const x = W * wipe; c.save(); c.beginPath(); c.rect(0, 0, x, H); c.clip(); c.drawImage(flat, 0, 0); c.restore(); c.fillStyle = '#fff'; c.fillRect(x - 4, 0, 8, H); c.beginPath(); c.arc(x, H / 2, 36, 0, 7); c.fill(); c.fillStyle = INK; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(x + q * 22, H / 2); c.lineTo(x + q * 8, H / 2 - 12); c.lineTo(x + q * 8, H / 2 + 12); c.fill(); }
+      const tag = (s, px, al) => { c.save(); font(38, 800); const w = c.measureText(s).width + 56; c.fillStyle = INK; c.beginPath(); c.roundRect(al ? px : px - w, 180, w, 70, 35); c.fill(); c.fillStyle = '#fff'; c.fillText(s, (al ? px : px - w) + 28, 228); c.restore(); }; if (wipe > 0.2) { tag(T.before, x - 30, 0); tag(T.after, x + 30, 1); } }
+    low(); const p = await film(`${lang}/color/${num(clamp(Math.floor(t * 60), 0, 149))}`), e = pop((t - 0.15) / 0.45) * smooth((left - 0.02) / 0.22); c.drawImage(p, (1 - e) * 560, 0);
+    title(T.d, t - 0.3, left, 705, 985, 104, { wide: 1280 });
+  }],
+  [3, async (t, left) => {
+    game(a2d, 'neon', t, { shot: 'chase', from: 6, k: t / 3 }); game(b2d, 'snow', t, { shot: 'chase', from: 7.2, k: t / 3 }); const s = st.get('stage'); windowOn(s.wins[0], '', (g) => g.drawImage(A, 0, 0)); windowOn(s.wins[1], '', (g) => g.drawImage(B, 0, 0));
+    const fall = (q) => { const f = clamp(q / 0.32), l = q - 0.32; return (1 - f * f) * 5 + (l > 0 ? 0.22 * Math.exp(-l * 7) * Math.sin(l * 22) : 0); }, k = t / 3, r = mix(9.6, 8.9, k), a = mix(-0.16, 0.16, smooth(k));
+    stage([{ at: [-2.05, 0.35 + fall(t - 0.05), -0.4], turn: [0, 0.27, -0.02], size: 0.66 }, { at: [2.05, 0.22 + fall(t - 0.55), 0.1], turn: [0, -0.27, 0.02], size: 0.66 }], [Math.sin(a) * r, 0.6, Math.cos(a) * r], [0, -0.25, 0], t < 1.5 ? A : A);
+    low(0.6); title(T.e, t - 0.7, left, W / 2, 950, 124); line(T.es, t - 1.15, left, W / 2, 1022, 44);
+  }],
+  [5, async (t, left) => {
+    const n = clamp(Math.floor(t), 0, 4), l = t - n, ui = await film(`${lang}/theme/${n}`), old = n ? await film(`${lang}/theme/${n - 1}`) : null, k = n ? smooth(l / 0.32) : 1; game(a2d, 'orbit', t, { shot: 'side', from: 4, k: t / 5, bare: true });
+    const s = st.get('stage'); windowOn(s.wins[0], '', (g) => { g.drawImage(A, 0, 0); if (k < 1) g.drawImage(old, 0, 0); g.save(); g.beginPath(); g.arc(960, 540, k * 1150, 0, 7); g.clip(); if (k < 1) g.drawImage(A, 0, 0); g.drawImage(ui, 0, 0); g.restore(); });
+    const b = 1 + 0.05 * Math.exp(-l * 7) * Math.cos(l * 18), side = n % 2 ? 1 : -1, sway = mix(-side, side, smooth(l / 0.45)) * (n ? 1 : 1), a = 0.2 * (n ? sway : side * smooth(l / 0.5)), r = 8.4, e = n ? 1 : pop(t / 0.45);
+    stage([{ at: [0, (1 - e) * 4, 0], turn: [-0.04, 0, 0], size: b }], [Math.sin(a) * r, 0.35, Math.cos(a) * r], [0, -0.42, 0], A);
+    burst(W / 2, 440, n ? l : 9, 1050, 30); low(0.6); title(T.f, t - 0.2, left, W / 2, 965, 124); c.save(); line(THEMES[n][1][lang], n ? 0.18 + l : t - 0.5, left, W / 2, 1036, 48, HOT); c.restore();
+  }],
+  [6, async (t) => {
+    game(c, 'woods', t * 0.8, { shot: 'wide', from: 17.4, k: t / 6, bare: true }); shade(0.62 * smooth(t / 0.5));
+    const k = pop((t - 0.05) / 0.5), y = mix(520, 330, smooth((t - 0.75) / 0.45)), lens = smooth((t - 0.3) / 0.4); burst(W / 2, y, t - 0.3, 620, 24);
+    c.save(); c.translate(W / 2, y); c.scale(k * 1.05, k * 1.05); c.rotate((1 - k) * -0.5); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 60; c.shadowOffsetY = 24; c.fillStyle = '#0b0b0b'; c.beginPath(); c.roundRect(-160, -160, 320, 320, 72); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = '#fff'; c.lineWidth = 24; c.lineCap = c.lineJoin = 'round';
+    const q = 92 + (1 - lens) * 46, m = 52, beat = 1 + 0.12 * Math.exp(-((t + 1e-6) % 0.5) * 9) * (t > 1 && t < 4.5 ? 1 : 0); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.beginPath(); c.moveTo(a * (q - m), b * q); c.lineTo(a * q, b * q); c.lineTo(a * q, b * (q - m)); c.stroke(); } c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 49 * lens * beat, 0, 7); c.fill(); c.restore();
+    title('OpenCapture', t - 1, 9, W / 2, 690, 220, { gap: 0 }); line(T.g, t - 1.5, 9, W / 2, 800, 62, HOT); line(T.n, t - 2, 9, W / 2, 886, 38);
+  }],
 ];
+const STARTS = SCENES.reduce((a, [s]) => [...a, a.at(-1) + s], [0]);
+const HARD = new Set([5]); // this one goes on from the scene before, without a cut
 
-function frame(t, lang = 'es') {
-  c = c || document.querySelector('canvas').getContext('2d');
-  c.reset(); c.fillStyle = SCENES[0][1]; c.fillRect(0, 0, W, H);
-  let n = SCENES.findLastIndex(([s]) => t >= s);
-  const local = t - SCENES[n][0], k = n ? io(seg(local, 0, 0.55)) : 1;
-  const draw = (i) => { c.save(); c.fillStyle = SCENES[i][1]; c.fillRect(0, 0, W, H); DRAW[i](t - SCENES[i][0], TEXT[lang], t); c.restore(); };
-  if (k < 1) draw(n - 1);
-  c.save(); if (k < 1) { c.beginPath(); c.arc(n === 1 ? 1520 : WIN.x + WIN.w / 2, n === 1 ? 605 : 540, k * 1900, 0, 7); c.clip(); }
-  draw(n); c.restore();
+export async function frame(t, l = 'es') {
+  lang = l; T = TEXT[l]; const n = Math.min(SCENES.length - 1, STARTS.findLastIndex((s) => s <= t + 1e-6)), s = t - STARTS[n];
+  c.reset(); c.imageSmoothingQuality = 'high'; await SCENES[n][1](s, SCENES[n][0] - s);
+  if (n && s < 0.13 && !HARD.has(n)) { c.fillStyle = `rgba(255,250,235,${(n === 1 ? 0.75 : 0.3) * (1 - s / 0.13) ** 1.5})`; c.fillRect(0, 0, W, H); } // the flash of each cut
+  const dark = Math.max(1 - t / 0.35, (t - LENGTH + 0.6) / 0.55); if (dark > 0) { c.fillStyle = `rgba(8,4,18,${clamp(dark)})`; c.fillRect(0, 0, W, H); }
 }
+// The covers of the presets: each game with its name, like a box.
+function cover(i, l) {
+  const [name, t, o] = [['woods', 0, { shot: 'front', from: 2.02, k: 0.2 }], ['neon', 0, { shot: 'low', from: 2.05, k: 0.2 }], ['snow', 0, { shot: 'low', from: 2.1, k: 0.9 }], ['orbit', 0.3, { shot: 'chase', from: 1.9, k: 0.8 }]][i], g = canvas(512, 512), q = g.getContext('2d'); q.imageSmoothingQuality = 'high';
+  const w = st.get(name); w.at(t, o); const z = 700 / H, x = [0.47, 0.5, 0.5, 0.52][i]; q.drawImage(st.draw(w), 256 - W * z * x, -40, W * z, 700); const sh = q.createLinearGradient(0, 270, 0, 512); sh.addColorStop(0, 'rgba(20,8,40,0)'); sh.addColorStop(1, 'rgba(20,8,40,.75)'); q.fillStyle = sh; q.fillRect(0, 0, 512, 512);
+  const words = TEXT[l].games[i].toUpperCase().split(' '); q.textAlign = 'center'; q.lineJoin = 'round'; words.forEach((s, k) => { let z = 92; do q.font = `italic 900 ${z -= 2}px Montserrat`; while (q.measureText(s).width > 440); const y = 478 - (words.length - 1 - k) * 78; q.strokeStyle = INK; q.lineWidth = 18; q.strokeText(s, 256, y + 5); q.strokeText(s, 256, y); q.fillStyle = k ? HOT : '#fff'; q.fillText(s, 256, y); });
+  return g.toDataURL('image/webp', 0.92).split(',')[1];
+}
+// Two pictures for the Store: the one that is seen before pressing play, and the wide one without letters.
+const poster = (words) => {
+  c.reset(); c.imageSmoothingQuality = 'high'; game(c, 'woods', 0, { shot: 'front', from: 5.32, k: 0.2, bare: true });
+  if (words) { low(); title('OpenCapture', 9, 9, W / 2, 985, 220, { gap: 0 }); }
+  return cv.toDataURL('image/png').split(',')[1];
+};
+// One game alone, for the screenshots.
+const still = (name, t, o) => { c.reset(); game(c, name, t, o); return cv.toDataURL('image/png').split(',')[1]; };
+await Promise.all([document.fonts.load('40px Icons'), ...['900', '800', '700', 'italic 900'].map((w) => document.fonts.load(w + ' 40px Montserrat'))]);
+Object.assign(window, { frame, cover, still, poster, LENGTH, LOOK, lookAt, THEMES, TEXT, ok: true, async shot(t, l, type = 'jpeg', q = 0.95) { await frame(t, l); return cv.toDataURL('image/' + type, q).split(',')[1]; } });

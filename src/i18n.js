@@ -372,7 +372,7 @@
       const v = lookup(el.innerHTML);
       if (v !== null) el.innerHTML = v;
     }
-    const skip = '.material-symbols-outlined, script, style, kbd, [data-i18n-html], [data-i18n-skip]';
+    const skip = '.material-symbols-outlined, script, style, kbd:not([data-i18n-key]), [data-i18n-html], [data-i18n-skip]';
     const walker = doc.createTreeWalker(doc.body, 4 /* NodeFilter.SHOW_TEXT */);
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
