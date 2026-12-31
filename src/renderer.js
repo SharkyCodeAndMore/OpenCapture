@@ -793,6 +793,7 @@ const toggleRecording = () => queue(() => {
   return beginRecording();
 });
 
+// No button or key leads here any more: OpenClips takes the pictures. The tests use it.
 async function screenshot() {
   if (!video.videoWidth) return toast('No hay imagen que capturar', 'videocam_off');
   let blob;
@@ -834,9 +835,6 @@ window.addEventListener('mousedown', wake);
 
 $('muteBtn').onclick = toggleMute;
 $('volume').oninput = (e) => setVolume(Number(e.target.value));
-$('shotBtn').onclick = () => queue(screenshot);
-$('folderBtn').onclick = () => window.api.openFolder();
-$('openRoot').onclick = () => window.api.openFolder();
 $('helpBtn').onclick = () => toggle(help);
 $('helpClose').onclick = () => toggle(help, false);
 const about = $('about');
@@ -1764,12 +1762,9 @@ window.addEventListener('keydown', (e) => {
     m: toggleMute,
     ArrowUp: () => setVolume(settings.volume + 5),
     ArrowDown: () => setVolume(settings.volume - 5),
-    s: () => queue(screenshot),
-    F12: () => queue(screenshot),
     c: () => saveClip(),
     F9: () => saveClip(),
     r: toggleRecording,
-    o: () => window.api.openFolder(),
     g: openGallery,
     a: () => $('settingsBtn').onclick(),
     l: () => $('colorBtn').onclick(),
@@ -2063,7 +2058,6 @@ async function selftest() {
   appInfo = await appInfoReady;
   window.api.updateStatus().then(showUpdate);
   window.api.openClipsState().then(showClips);
-  $('rootPath').textContent = appInfo.outputRoot;
   if (appInfo.name !== 'OpenCapture') document.title = document.title.replace('OpenCapture', appInfo.name); // the test app
   await presetsReady;
   applyVolume();

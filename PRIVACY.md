@@ -6,7 +6,7 @@ OpenCapture does not collect your data. It has no accounts, ads, analytics or te
 
 ## What stays on your PC
 
-- **Video and audio:** the picture and sound of the devices you choose are shown on your PC and are never sent anywhere. They are only saved when you record or take a screenshot, in the `OpenCapture` folder inside Videos. To delete them, delete the files.
+- **Video and audio:** the picture and sound of the devices you choose are shown on your PC and are never sent anywhere. OpenCapture does not save them. If you use OpenClips to record, save clips or take screenshots, it keeps the files on your PC, in the folder you choose there. Recordings and screenshots made with older versions stay in the `OpenCapture` folder inside Videos until you delete them.
 - **Settings:** your presets, options, themes and pictures are saved in your Windows user folder. The pictures of your presets are in `Videos\OpenCapture\Preajustes`.
 
 Windows treats a capture card as a camera and a microphone. OpenCapture uses that access to show and play your console.

@@ -44,11 +44,8 @@
     <button id="muteBtn" class="icon-btn" title="Silenciar (M)"><span class="material-symbols-outlined">volume_up</span></button>
     <input id="volume" type="range" min="0" max="100" value="100" title="Volumen (flechas arriba / abajo)">
     <div class="spacer"></div>
-    <button id="shotBtn" class="icon-btn" title="Captura de pantalla (S o F12)"><span class="material-symbols-outlined">photo_camera</span></button>
-    <div class="sep"></div>
     <button id="galleryBtn" class="icon-btn" title="Galería de preajustes (G)"><span class="material-symbols-outlined">grid_view</span></button>
     <button id="colorBtn" class="icon-btn" title="Color y luz (L)"><span class="material-symbols-outlined">light_mode</span></button>
-    <button id="folderBtn" class="icon-btn" title="Abrir carpeta de archivos (O)"><span class="material-symbols-outlined">folder_open</span></button>
     <button id="newWinBtn" class="icon-btn" title="Nueva ventana para otra capturadora (Ctrl+N)"><span class="material-symbols-outlined">add_box</span></button>
     <button id="helpBtn" class="icon-btn" title="Atajos de teclado (H)"><span class="material-symbols-outlined">keyboard</span></button>
     <button id="settingsBtn" class="icon-btn" title="Ajustes (A)"><span class="material-symbols-outlined">settings</span></button>
@@ -87,7 +84,7 @@
             <option value="1">Limitado a completo (si se ve deslavada o gris)</option>
           </select>
         </label>
-        <p class="hint" style="margin-top:12px">Doble clic en un control lo regresa a cero. Se aplica a lo que ves, a las capturas y a lo que graba OpenClips; el grabador de OpenCapture guarda la señal original.</p>
+        <p class="hint" style="margin-top:12px">Doble clic en un control lo regresa a cero. Se aplica a lo que ves y a lo que graba OpenClips.</p>
       </div>
     </section>
     </div>
@@ -150,12 +147,6 @@
         <button id="openClipsOpen" class="text-btn hidden"><span class="material-symbols-outlined">open_in_new</span> Abrir OpenClips</button>
         <button id="openClipsGet" class="text-btn hidden"><span class="material-symbols-outlined">download</span> Ver OpenClips en GitHub</button>
       </div>
-    </section>
-    <section data-tab="record">
-      <h3>Capturas de pantalla</h3>
-      <p class="hint">Las capturas se guardan en la carpeta de OpenCapture.</p>
-      <button id="openRoot" class="text-btn"><span class="material-symbols-outlined">folder_open</span> Abrir carpeta de archivos</button>
-      <p id="rootPath" class="hint path"></p>
     </section>
     <section data-tab="look" id="themeSection">
       <h4>Tema</h4>
@@ -256,7 +247,7 @@ Después yo lo importo en OpenCapture: Ajustes > General > Discord > Importar co
           <div id="aboutVersion" class="hint"></div>
         </div>
       </div>
-      <p class="hint">Para ver y escuchar tu consola en la PC con una capturadora USB, con corrección de color, capturas y grabación.</p>
+      <p class="hint">Para ver y escuchar tu consola en la PC con una capturadora USB, con corrección de color y un preajuste para cada juego.</p>
       <p class="hint">Gratis y de código abierto, con licencia MIT. Creado por Sharky.</p>
       <div class="button-row">
         <button id="aboutRepo" class="text-btn"><span class="material-symbols-outlined">open_in_new</span> Código en GitHub</button>
@@ -338,10 +329,8 @@ Después yo lo importo en OpenCapture: Ajustes > General > Discord > Importar co
         <dt><kbd>Esc</kbd></dt><dd>Salir de pantalla completa / cerrar paneles</dd>
         <dt><kbd>M</kbd></dt><dd>Silenciar</dd>
         <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Subir / bajar volumen</dd>
-        <dt><kbd>S</kbd> <kbd>F12</kbd></dt><dd>Captura de pantalla</dd>
         <dt><kbd>C</kbd> <kbd>F9</kbd></dt><dd>Guardar clip con OpenClips</dd>
         <dt><kbd>R</kbd></dt><dd>Iniciar / detener grabación con OpenClips</dd>
-        <dt><kbd>O</kbd></dt><dd>Abrir carpeta de archivos</dd>
         <dt><kbd>A</kbd></dt><dd>Ajustes</dd>
         <dt><kbd>Ctrl</kbd> <kbd>N</kbd></dt><dd>Nueva ventana para otra capturadora</dd>
         <dt><kbd>V</kbd> (mantener)</dt><dd>Ver la imagen original, sin corrección de color</dd>

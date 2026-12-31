@@ -21,7 +21,7 @@ Copy each text into Partner Center. The name of each part is the one Partner Cen
 
 **Description**
 
-Requires a USB (UVC) video capture card, connected to your console by HDMI. OpenCapture doesn't work without one. OpenCapture doesn't record video by itself: recordings and clips are made by OpenClips, a separate app by the same developer that isn't in the Store yet. Everything else works without it.
+Requires a USB (UVC) video capture card, connected to your console by HDMI. OpenCapture doesn't work without one. OpenCapture doesn't record video or take screenshots by itself: that is done by OpenClips, a separate app by the same developer that isn't in the Store yet. Everything else works without it.
 
 Watch and hear your game console on your PC. OpenCapture opens straight to the picture: connect your capture card and play.
 
@@ -34,7 +34,6 @@ OpenCapture is an independent app. It is not affiliated with or endorsed by any 
 **Product features**
 
 - Picture and sound of your console on your PC
-- Screenshots with one key
 - Color and light controls, saved as presets for each game
 - One window for each capture card
 - Six themes, plus your own background and character for the menus
@@ -52,7 +51,7 @@ Watch and hear your game console on your PC with a USB capture card.
 - The pictures of your presets are now normal files, in Videos\OpenCapture\Preajustes, with the name of each preset. Open the folder from Settings.
 - The gallery starts with the last preset you used. You can also sort it by name or in your own order, by dragging.
 - Settings are now a tidy window with sections, and color and light have their own button, so you can adjust them while you watch the game.
-- OpenCapture no longer records by itself. Recordings and clips are made by OpenClips, another app by the same developer, coming soon to the Store. If you already have it, press R to record with it.
+- OpenCapture no longer records or takes screenshots by itself. That is now done by OpenClips, another app by the same developer, coming soon to the Store. If you already have it, press R to record with it.
 - Preset pictures are sharper: up to 512 x 512.
 - OpenCapture tells you if the capture card keeps disconnecting, and what to check.
 - Your presets move over by themselves, and the backup still includes the pictures.
@@ -61,7 +60,7 @@ Watch and hear your game console on your PC with a USB capture card.
 
 **Description**
 
-Necesitas una capturadora de video USB (UVC) conectada a tu consola por HDMI. Sin ella, OpenCapture no funciona. OpenCapture no graba video por sí sola: las grabaciones y los clips los hace OpenClips, otra app del mismo desarrollador que todavía no está en la Store. Todo lo demás funciona sin ella.
+Necesitas una capturadora de video USB (UVC) conectada a tu consola por HDMI. Sin ella, OpenCapture no funciona. OpenCapture no graba video ni toma capturas por sí sola: de eso se encarga OpenClips, otra app del mismo desarrollador que todavía no está en la Store. Todo lo demás funciona sin ella.
 
 Mira y escucha tu consola en la PC. OpenCapture abre directo en la imagen: conecta la capturadora y juega.
 
@@ -74,7 +73,6 @@ OpenCapture es una app independiente. No está afiliada a ningún fabricante de 
 **Product features**
 
 - La imagen y el sonido de tu consola en la PC
-- Capturas con una tecla
 - Ajustes de color y luz, guardados como preajustes para cada juego
 - Una ventana por cada capturadora
 - Seis temas, y tu propio fondo y personaje en los menús
@@ -92,7 +90,7 @@ Mira y escucha tu consola en la PC con una capturadora USB.
 - Las imágenes de tus preajustes ahora son archivos normales, en Videos\OpenCapture\Preajustes, con el nombre de cada preajuste. Abre la carpeta desde Ajustes.
 - La galería empieza con el último preajuste que usaste. También la puedes ordenar por nombre o a tu gusto, arrastrando.
 - Los Ajustes ahora son una ventana ordenada por secciones, y el color y la luz tienen su propio botón, para ajustarlos mientras ves el juego.
-- OpenCapture ya no graba por su cuenta. Las grabaciones y los clips los hace OpenClips, otra app del mismo desarrollador, próximamente en la Store. Si ya la tienes, presiona R para grabar con ella.
+- OpenCapture ya no graba ni toma capturas por su cuenta. De eso se encarga OpenClips, otra app del mismo desarrollador, próximamente en la Store. Si ya la tienes, presiona R para grabar con ella.
 - Las imágenes de los preajustes se ven más nítidas: hasta 512 x 512.
 - OpenCapture avisa si la capturadora se desconecta seguido y te dice qué revisar.
 - Tus preajustes se pasan solos, y el respaldo sigue incluyendo las imágenes.
@@ -101,7 +99,7 @@ Mira y escucha tu consola en la PC con una capturadora USB.
 
 **Description**
 
-Nécessite une carte d'acquisition vidéo USB (UVC), reliée à votre console en HDMI. OpenCapture ne fonctionne pas sans elle. OpenCapture n'enregistre pas de vidéo elle-même : les enregistrements et les clips sont faits par OpenClips, une autre application du même développeur qui n'est pas encore dans le Store. Tout le reste fonctionne sans elle.
+Nécessite une carte d'acquisition vidéo USB (UVC), reliée à votre console en HDMI. OpenCapture ne fonctionne pas sans elle. OpenCapture n'enregistre pas de vidéo et ne prend pas de captures elle-même : c'est le rôle d'OpenClips, une autre application du même développeur qui n'est pas encore dans le Store. Tout le reste fonctionne sans elle.
 
 Regardez et écoutez votre console sur votre PC. OpenCapture s'ouvre directement sur l'image : branchez la carte d'acquisition et jouez.
 
@@ -114,7 +112,6 @@ OpenCapture est une application indépendante. Elle n'est ni affiliée à un fab
 **Product features**
 
 - L'image et le son de votre console sur votre PC
-- Captures d'écran avec une touche
 - Réglages de couleur et de lumière, enregistrés comme préréglages pour chaque jeu
 - Une fenêtre par carte d'acquisition
 - Six thèmes, avec votre propre fond et votre personnage dans les menus
@@ -132,7 +129,7 @@ Regardez et écoutez votre console sur votre PC avec une carte d'acquisition USB
 - Les images de vos préréglages sont maintenant des fichiers normaux, dans Vidéos\OpenCapture\Preajustes, au nom de chaque préréglage. Ouvrez le dossier depuis les Paramètres.
 - La galerie commence par le dernier préréglage utilisé. Vous pouvez aussi la trier par nom ou dans votre ordre, en les faisant glisser.
 - Les Paramètres sont maintenant une fenêtre rangée par sections, et la couleur et la lumière ont leur propre bouton, pour les régler en regardant le jeu.
-- OpenCapture n'enregistre plus elle-même. Les enregistrements et les clips sont faits par OpenClips, une autre application du même développeur, bientôt dans le Store. Si vous l'avez déjà, appuyez sur R pour enregistrer avec elle.
+- OpenCapture n'enregistre plus et ne prend plus de captures elle-même. C'est maintenant le rôle d'OpenClips, une autre application du même développeur, bientôt dans le Store. Si vous l'avez déjà, appuyez sur R pour enregistrer avec elle.
 - Les images des préréglages sont plus nettes : jusqu'à 512 x 512.
 - OpenCapture vous prévient si la carte d'acquisition se déconnecte sans arrêt et vous dit quoi vérifier.
 - Vos préréglages sont transférés tout seuls, et la sauvegarde contient toujours les images.
@@ -141,7 +138,7 @@ Regardez et écoutez votre console sur votre PC avec une carte d'acquisition USB
 
 **runFullTrust** (why the app needs it):
 
-> OpenCapture is a desktop app built with Electron and packaged as MSIX. It needs runFullTrust to run as a regular desktop process: Electron requires it. The app shows the video and audio of a USB capture card, saves screenshots in the user's Videos folder, starts OpenClips (another app by the same developer) if the user has it and asks to record, and talks to the Discord app on the same PC through its local pipe when the user keeps that option on. It does not run as administrator, install drivers or services, or change system settings.
+> OpenCapture is a desktop app built with Electron and packaged as MSIX. It needs runFullTrust to run as a regular desktop process: Electron requires it. The app shows the video and audio of a USB capture card, saves the pictures of the user's presets in the Videos folder, starts OpenClips (another app by the same developer) if the user has it and asks to record, and talks to the Discord app on the same PC through its local pipe when the user keeps that option on. It does not run as administrator, install drivers or services, or change system settings.
 
 **Notes for certification**
 

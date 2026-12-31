@@ -14,7 +14,6 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 - **Clips with [OpenClips](https://github.com/SharkyCodeAndMore/OpenClips):** OpenClips (another free app) records the window in the background, keeps the game audio on its own track and saves each game in its own folder, named after the preset. `C` / `F9` ask it for a clip. See [docs/openclips.md](docs/openclips.md).
 - **Recording** with one key (`R`), made by OpenClips: OpenCapture opens it if it was closed. The quality, audio and folder are chosen there. Without OpenClips, OpenCapture doesn't record. Recordings that an older version left unfinished are still recovered.
 - **Clean videos:** the control bar and the notices float over the picture and stay out of recordings, clips and screen sharing. Menus such as Settings do show if you open them while recording.
-- **Screenshots** as full-resolution PNG.
 - **Color and light:** signal range (full or limited), exposure, highlights, midtones, shadows, contrast, vibrance, saturation, temperature and tint, processed on the graphics card. Named presets and a before/after comparison (hold V).
 - **Preset gallery** when the app opens: tiles with a name and an icon (your own image or an icon with a color). Pick with the arrows and Enter; open it any time with G.
 - **Discord status:** shows "Playing OpenCapture" with the preset name (can be turned off in Settings). Optionally, also the preset image, if you connect your own image storage (see [tools/discord-images-worker](tools/discord-images-worker/README.md)).
@@ -33,7 +32,7 @@ Personal project, not affiliated with Nintendo or any capture card maker.
 | ![Settings panel with the color and light controls](docs/screenshots/settings.jpg) | ![Update notice with Update now, What's new and Later](docs/screenshots/update.jpg) |
 | **Color and light** controls, saved per preset. | **One-click updates** when a new version is ready. |
 
-Files are saved in `Videos\OpenCapture`, in the `Capturas` (screenshots) and `Preajustes` (pictures of your presets) folders. Clips and recordings made by OpenClips go to the folder set in OpenClips.
+The pictures of your presets are in `Videos\OpenCapture\Preajustes`. Clips, recordings and screenshots are made by OpenClips and go to the folder set in OpenClips.
 
 ## Keyboard shortcuts
 
@@ -43,11 +42,9 @@ Files are saved in `Videos\OpenCapture`, in the `Capturas` (screenshots) and `Pr
 | `Esc` | Exit full screen or close panels |
 | `M` | Mute |
 | `↑` / `↓` | Volume up or down |
-| `S` / `F12` | Screenshot |
 | `C` / `F9` | Save a clip with OpenClips |
 | `R` | Start or stop recording with OpenClips |
 | `Ctrl+N` | New window for another capture card |
-| `O` | Open the files folder |
 | `A` | Settings |
 | `L` | Color and light |
 | `G` | Preset gallery |
@@ -94,7 +91,7 @@ Creates `dist\OpenCapture-Setup-<version>.exe` and the files for automatic updat
 
 ## Update the screenshots
 
-The README screenshots come from the app itself, over game pictures of your choice (PNGs saved with `S`). List them in a JSON file; `crop` is the square used for the preset tile (x, y, size):
+The README screenshots come from the app itself, over game pictures of your choice (PNGs). List them in a JSON file; `crop` is the square used for the preset tile (x, y, size):
 
 ```json
 [{ "name": "Game", "image": "C:/path/to/game.png", "crop": [420, 0, 1080] }]
